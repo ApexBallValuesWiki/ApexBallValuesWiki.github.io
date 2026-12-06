@@ -23,6 +23,8 @@ import { resolveImageUrl } from '../utils/localAssets';
 import staticOverridesJson from '../data/overrides/staticOverrides.json';
 import { ALL_MAPS } from '../data/maps';
 import { CRATES, MATERIALS } from '../data/items';
+import { publicDisplayName } from '../utils/publicName';
+import { isEntryDocumented } from '../utils/documented';
 
 const DataContext = createContext(null);
 
@@ -48,6 +50,8 @@ function rowToValueData(row) {
     notes: row.notes || "",
     updatedAt: row.updated_at || row.updatedAt || new Date().toISOString(),
     updatedBy: row.updated_by || row.updatedBy,
+    getsOverpays: row.getsOverpays ?? row.gets_overpays ?? null,
+    getsUnderpays: row.getsUnderpays ?? row.gets_underpays ?? null,
     liveValue: true,
   };
 }
@@ -119,6 +123,8 @@ function bundleToValueRows(data = {}) {
     notes: val.notes,
     gems: val.gems,
     coins: val.coins,
+    getsOverpays: val.getsOverpays ?? val.gets_overpays ?? null,
+    getsUnderpays: val.getsUnderpays ?? val.gets_underpays ?? null,
     updated_at: val.updated_at || new Date().toISOString(),
   }));
 }
@@ -148,6 +154,19 @@ function bundleToWikiRows(data = {}) {
     min_max_stats: wiki.min_max_stats ?? wiki.minMaxStats,
     upgrades: wiki.upgrades,
     updated_at: wiki.updated_at || new Date().toISOString(),
+  }));
+}
+
+function bundleToItemRows(data = {}) {
+  return Object.entries(data?.itemOverrides || {}).map(([slug, row]) => ({
+    ...(row && typeof row === 'object' ? row : {}),
+    slug,
+    name: row?.name || slug,
+    group: row?.group || 'Artifact',
+    imageUrl: resolveImageUrl(row?.image_url ?? row?.imageUrl ?? null),
+    updatedAt: row?.updated_at ?? row?.updatedAt ?? null,
+    updatedByName: publicDisplayName(row),
+    documented: isEntryDocumented(row),
   }));
 }
 
@@ -241,6 +260,7 @@ export function DataProvider({ children }) {
     return [];
   });
   const [materialRows, setMaterialRows] = useState([]);
+  const [itemRows, setItemRows] = useState(() => bundleToItemRows(staticOverridesJson || {}));
   const [crateRows, setCrateRows] = useState(() => {
     const cached = loadCachedTable(CRATE_CACHE_KEY);
     if (cached && cached.length > 0) return cached;
@@ -346,6 +366,7 @@ export function DataProvider({ children }) {
     const nextMaps = bundleToMapRows(data);
     const nextCrates = bundleToCrateRows(data);
     const nextMaterials = bundleToMaterialRows(data);
+    const nextItems = bundleToItemRows(data);
 
     // The KV/static bundle ALWAYS wins over any stale localStorage cache so
     // every visitor converges on the newest published snapshot.
@@ -355,6 +376,7 @@ export function DataProvider({ children }) {
     setMapRows(nextMaps);
     setCrateRows(nextCrates);
     setMaterialRows(nextMaterials);
+    setItemRows(nextItems);
     saveCachedTable(VALUE_CACHE_KEY, nextValues);
     saveCachedTable(WIKI_CACHE_KEY, nextWiki);
     saveCachedTable(MAP_CACHE_KEY, nextMaps);
@@ -655,18 +677,73 @@ export function DataProvider({ children }) {
       .map(withUnitDisplayName);
   }, [rowsBySlug, createdUnits, localValueOverrides, getWikiOverride, localDeleted, isUnitDeleted]);
 
-  const consumableValues = useMemo(
+  const itemValues = useMemo(
     () => STATIC_CONSUMABLE_VALUES.map((entry) => withLiveValue(entry, rowsBySlug, localValueOverrides)),
     [rowsBySlug, localValueOverrides]
   );
 
-  const allValueEntries = useMemo(
-    () => [
+  const itemValueEntries = useMemo(() => (itemRows || [])
+    .filter((entry) => entry?.slug && !/^materials?$/i.test(String(entry.group || '').trim()))
+    .map((entry) => {
+      const live = rowsBySlug.get(entry.slug) || localValueOverrides?.[entry.slug];
+      if (live) return withLiveValue(entry, rowsBySlug, localValueOverrides);
+
+      // A new non-unit item may carry its optional market value in itemOverrides
+      // itself. Convert it to the same value shape used by the calculator.
+      const rawBase = entry.baseValue ?? entry.base_value;
+      const rawGems = entry.gems;
+      const rawCoins = entry.coins;
+      const specialValue = isSpecialBaseValue(rawBase);
+      const specialGems = isSpecialBaseValue(rawGems);
+      const specialCoins = isSpecialBaseValue(rawCoins);
+      const numericBase = rawBase === '' || rawBase == null ? null : Number(rawBase);
+      const numericGems = rawGems === '' || rawGems == null ? null : Number(rawGems);
+      const numericCoins = rawCoins === '' || rawCoins == null ? null : Number(rawCoins);
+      const baseValue = specialValue ? null : (Number.isFinite(numericBase) ? numericBase : null);
+      const gems = specialGems ? null : (Number.isFinite(numericGems) ? numericGems : null);
+      const coins = specialCoins ? null : (Number.isFinite(numericCoins) ? numericCoins : null);
+      const hasValue = Boolean(specialValue || specialGems || specialCoins
+        || baseValue != null || gems != null || coins != null);
+      return {
+        ...entry,
+        baseValue,
+        specialValue,
+        specialGems,
+        specialCoins,
+        gems,
+        coins,
+        tradeValue: specialValue || baseValue == null ? null : computeTradeValue(baseValue, entry.demand, entry.scarcity),
+        hasValue,
+      };
+    }), [itemRows, rowsBySlug, localValueOverrides]);
+
+  const allValueEntries = useMemo(() => {
+    const itemBySlug = new Map();
+    for (const entry of itemValues) {
+      if (!entry?.slug || /^materials?$/i.test(String(entry.group || '').trim())) continue;
+      itemBySlug.set(entry.slug, { ...entry, kind: 'item' });
+    }
+    for (const entry of itemValueEntries) {
+      const prev = itemBySlug.get(entry.slug);
+      const merged = { ...(prev || {}), ...entry, kind: 'item' };
+      // An item content record with no price should not erase a static/live
+      // value row that already has market data for the same slug.
+      if (prev?.hasValue && !entry.hasValue) {
+        for (const key of ['baseValue', 'baseValueMax', 'gems', 'coins', 'gemsMax', 'coinsMax', 'tradeValue', 'tradeValueMax', 'demand', 'scarcity', 'trend', 'specialValue', 'specialGems', 'specialCoins']) {
+          merged[key] = prev[key];
+        }
+        merged.hasValue = true;
+      }
+      itemBySlug.set(entry.slug, merged);
+    }
+    return [
       ...unitValues.map((entry) => ({ ...entry, kind: 'unit' })),
-      ...consumableValues.map((entry) => ({ ...entry, kind: 'item' })),
-    ],
-    [unitValues, consumableValues]
-  );
+      ...itemBySlug.values(),
+    ];
+  }, [unitValues, itemValues, itemValueEntries]);
+
+  // Backwards-compatible context name; Materials remain WIKI-only.
+  const consumableValues = itemValues;
 
   const getUnitValueBySlug = useCallback(
     (slug) => unitValues.find((entry) => entry.slug === slug),
@@ -718,6 +795,9 @@ export function DataProvider({ children }) {
       createdSkins,
       createdMaterials,
       materialRowMap,
+      itemRows,
+      itemValues,
+      itemValueEntries,
       kindRows,
       deletedUnitSlugs,
       isUnitDeleted,
@@ -751,6 +831,9 @@ export function DataProvider({ children }) {
       createdSkins,
       createdMaterials,
       materialRowMap,
+      itemRows,
+      itemValues,
+      itemValueEntries,
       kindRows,
       deletedUnitSlugs,
       isUnitDeleted,

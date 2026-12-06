@@ -2,29 +2,40 @@ import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import PageShell from '../../components/PageShell';
 import PageIntro from '../../components/PageIntro';
+import SectionSubnav from '../../components/SectionSubnav';
 import UnitIcon from '../../components/UnitIcon';
 import Dropdown from '../../components/Dropdown';
 import { TermTip } from '../../components/StatMeta';
 import { useData } from '../../context/DataContext';
 import { VALUES_NAV } from '../../config/navigation';
-import { UNIT_RARITIES, getRarityGlow, isShinyRarity } from '../../data/taxonomy';
+import { UNIT_RARITIES, getCardGlow, unitIsShiny, isShinyRarity } from '../../data/taxonomy';
 import { parseCompactValue, formatSiteNumber } from '../../utils/formatNumber';
 import { priceRange, shinyOCRank, relevancyRank } from '../../utils/valueRules';
+import { useOCRanks } from '../../utils/ocRanks';
 import './Afford.css';
 
 const QUICK_BUDGETS = [100_000, 1_000_000, 10_000_000, 100_000_000, 300_000_000, 1_000_000_000];
+// "Trade value" was removed on operator request — budgets are now expressed
+// in the two real in-game currencies only.
 const MODES = [
-  { id: 'tradeValue', label: 'Trade value', icon: '💎' },
   { id: 'gems', label: 'Gems', icon: '🔷' },
   { id: 'coins', label: 'Coins', icon: '🪙' },
 ];
+// rev 8 (operator): results are sorted by RARITY by default — the "Best value
+// (closest to budget)" sort was removed entirely.
 const SORTS = [
-  { id: 'relevancy', label: 'Sort by relevancy' },
-  { id: 'best', label: 'Best value (closest to budget)' },
+  { id: 'rarity', label: 'Sort by rarity' },
   { id: 'high', label: 'Highest first' },
   { id: 'low', label: 'Lowest first' },
   { id: 'name', label: 'Name A–Z' },
 ];
+
+// Rarity order = the site's own tier order (Normie → Shiny Normie → Odds → …),
+// so "sorted by rarity" means the same thing here as in every list page.
+function rarityRank(rarity) {
+  const index = UNIT_RARITIES.indexOf(rarity);
+  return index === -1 ? (isShinyRarity(rarity) ? UNIT_RARITIES.length - 1 : UNIT_RARITIES.length) : index;
+}
 
 // O/C and Shiny Omega units have no numeric price. They are still listed from
 // a 300M budget, but O/C shows "O/C" (never a made-up 300M) and "N/A%" instead
@@ -58,7 +69,7 @@ function isSpecialEligible(unit) {
   return !isSecretRarity(unit?.rarity) && (isShinyOmega(unit) || isOC(unit));
 }
 
-function priceOf(unit, mode) {
+export function priceOf(unit, mode) {
   const { min, max, hasRange } = priceRange(unit, mode);
   if (min > 0) {
     return {
@@ -70,7 +81,7 @@ function priceOf(unit, mode) {
       hasRange,
       label: hasRange ? `${formatSiteNumber(min)}–${formatSiteNumber(max)}` : formatSiteNumber(min),
       special: false,
-      oc: false,
+      noPrice: false,
       note: '',
     };
   }
@@ -90,13 +101,52 @@ function priceOf(unit, mode) {
   return null;
 }
 
+export function compareAffordUnits(a, b, sort = 'rarity') {
+  if (sort === 'name') {
+    return String(a.name).localeCompare(String(b.name));
+  }
+  if (sort === 'rarity') {
+    const byRarity = rarityRank(a.rarity) - rarityRank(b.rarity);
+    if (byRarity !== 0) return byRarity;
+    // Priced units rank before O/C / N/A units within the same tier.
+    if (Boolean(a.noPrice) !== Boolean(b.noPrice)) return a.noPrice ? 1 : -1;
+    if (a.noPrice && b.noPrice) {
+      const byOc = (a.ocRank ?? Number.POSITIVE_INFINITY) - (b.ocRank ?? Number.POSITIVE_INFINITY);
+      if (byOc !== 0) return byOc;
+      return String(a.name).localeCompare(String(b.name));
+    }
+    if (b.price !== a.price) return b.price - a.price;
+    return String(a.name).localeCompare(String(b.name));
+  }
+  // High / Low price sorts always rank fixed numeric prices ahead of O/C / N/A
+  // units (which have no real fixed price and should never outrank real prices).
+  if (Boolean(a.noPrice) !== Boolean(b.noPrice)) return a.noPrice ? 1 : -1;
+  if (a.noPrice && b.noPrice) {
+    const byOc = (a.ocRank ?? Number.POSITIVE_INFINITY) - (b.ocRank ?? Number.POSITIVE_INFINITY);
+    if (byOc !== 0) return byOc;
+    const byRarity = rarityRank(b.rarity) - rarityRank(a.rarity);
+    if (byRarity !== 0) return byRarity;
+    return String(a.name).localeCompare(String(b.name));
+  }
+  if (sort === 'high') {
+    if (b.price !== a.price) return b.price - a.price;
+    return String(a.name).localeCompare(String(b.name));
+  }
+  if (sort === 'low') {
+    if (a.price !== b.price) return a.price - b.price;
+    return String(a.name).localeCompare(String(b.name));
+  }
+  return (b.share ?? 0) - (a.share ?? 0) || b.price - a.price;
+}
+
 /** Reverse research page: enter a budget, see which units you could afford. */
 export default function Afford() {
   const { unitValues } = useData();
   const [rawBudget, setRawBudget] = useState('20M');
-  const [mode, setMode] = useState('tradeValue');
+  const [mode, setMode] = useState('gems');
+  const ocRanks = useOCRanks();
   const [rarity, setRarity] = useState('all');
-  const [sort, setSort] = useState('relevancy');
+  const [sort, setSort] = useState('rarity');
   const [query, setQuery] = useState('');
   const [includeShiny, setIncludeShiny] = useState(false);
 
@@ -113,7 +163,7 @@ export default function Afford() {
     if (!unit || unit.kind === 'item') return list;
     if (isSecretRarity(unit.rarity)) return list;
     const special = isSpecialEligible(unit);
-    if (!includeShiny && !special && isShinyRarity(unit.rarity)) return list;
+    if (!includeShiny && isShinyRarity(unit.rarity)) return list;
     if (rarity !== 'all' && unit.rarity !== rarity) return list;
     if (query.trim() && !String(unit.name || '').toLowerCase().includes(query.trim().toLowerCase())) return list;
     const priced = priceOf(unit, mode);
@@ -129,33 +179,39 @@ export default function Afford() {
         ...unit,
         share: unit.noPrice ? null : unit.max / budget,
         shareMin: unit.noPrice ? null : unit.min / budget,
-        ocRank: unit.noPrice ? shinyOCRank(unit) : Number.POSITIVE_INFINITY,
+        ocRank: unit.noPrice ? shinyOCRank(unit, ocRanks) : Number.POSITIVE_INFINITY,
         pin: relevancyRank(unit),
       }));
-    within.sort((a, b) => {
-      if (sort === 'relevancy') {
-        // Pinned units first (in the order given), then the Shiny O/C ranking,
-        // then everything else by price, highest first.
-        const aPinned = a.pin !== null;
-        const bPinned = b.pin !== null;
-        if (aPinned !== bPinned) return aPinned ? -1 : 1;
-        if (aPinned && bPinned && a.pin !== b.pin) return a.pin - b.pin;
-        if (a.ocRank !== b.ocRank) return a.ocRank - b.ocRank;
-        return b.price - a.price;
-      }
-      if (sort === 'high') return b.price - a.price;
-      if (sort === 'low') return a.price - b.price;
-      if (sort === 'name') return String(a.name).localeCompare(String(b.name));
-      return (b.share ?? 0) - (a.share ?? 0) || b.price - a.price;
-    });
+    within.sort((a, b) => compareAffordUnits(a, b, sort));
     return within;
-  }, [units, budget, valid, sort]);
+  }, [units, budget, valid, sort, ocRanks]);
+
+  // The grid renders the first 120 results only. Sorting by rarity pushes the
+  // highest tiers to the back, which used to hide the O/C and Shiny Omega rows
+  // entirely — they are always kept in the visible window (rev 8).
+  const visible = useMemo(() => {
+    const head = matches.slice(0, 120);
+    if (matches.length <= 120) return head;
+    const seen = new Set(head.map((unit) => `${unit.rarity}|${unit.slug}`));
+    const extras = matches.filter(
+      (unit) => unit.special && !seen.has(`${unit.rarity}|${unit.slug}`)
+    );
+    return [...head, ...extras];
+  }, [matches]);
 
   const total = matches.reduce((sum, unit) => sum + (unit.noPrice ? 0 : unit.price), 0);
-  const nearest = matches[0];
+  // "Top pick" = the single most valuable NON-SHINY unit you can afford —
+  // shinies are so expensive they always won this slot and meant nothing
+  // (rev 8: keep the pillow, never on a shiny). O/C and N/A rows are skipped
+  // because they carry no real price.
+  const nearest = matches.reduce((best, unit) => {
+    if (unitIsShiny(unit) || isShinyRarity(unit.rarity) || unit.special || unit.noPrice) return best;
+    if (!best) return unit;
+    return unit.price > best.price ? unit : best;
+  }, null) || matches[0];
   const ocCount = matches.filter((unit) => unit.note === 'O/C').length;
   const naCount = matches.filter((unit) => unit.note === 'N/A').length;
-  const otherSpecialCount = matches.filter((unit) => unit.special && !unit.oc).length;
+  const otherSpecialCount = matches.filter((unit) => unit.special && !unit.noPrice).length;
 
   return (
     <PageShell sidebarTitle="VALUES" navTree={VALUES_NAV}>
@@ -164,6 +220,10 @@ export default function Afford() {
         title="What can I afford?"
         description="Set a budget and see every unit within reach, ranked by how much of your budget it uses. The opposite of the trade calculator — research first, trade second."
       />
+
+      <div style={{ marginTop: 18 }}>
+        <SectionSubnav mode="values" activeSection="afford" />
+      </div>
 
       <section className="afford-controls">
         <div className="afford-budget-row">
@@ -246,16 +306,16 @@ export default function Afford() {
             <div className="afford-empty">No units match this budget and filter. Try a larger budget or a different rarity.</div>
           ) : (
             <div className="afford-grid">
-              {matches.slice(0, 120).map((unit) => (
+              {visible.map((unit) => (
                 <Link
                   key={`${unit.rarity}-${unit.slug}`}
                   to={`/values/units/${encodeURIComponent(unit.rarity)}/${encodeURIComponent(unit.slug)}`}
-                  className={`afford-card${unit.special ? ' afford-card-special-unit' : ''}${(unit.pin !== null && unit.pin !== undefined) ? ' afford-card-pinned' : ''}`}
-                  style={{ '--afford-glow': getRarityGlow(unit.rarity) }}
+                  className={`afford-card${unitIsShiny(unit) ? ' afford-card-shiny' : ''}${unit.special ? ' afford-card-special-unit' : ''}${(unit.pin !== null && unit.pin !== undefined) ? ' afford-card-pinned' : ''}`}
+                  style={{ '--afford-glow': getCardGlow(unit) }}
                 >
                   <div className="afford-card-head">
-                    <UnitIcon slug={unit.slug} name={unit.name} glowColor={getRarityGlow(unit.rarity)} shiny={isShinyRarity(unit.rarity)} size={46} imageUrl={unit.imageUrl} />
-                    <div><strong>{unit.name}</strong><small style={{ color: getRarityGlow(unit.rarity) }}>{unit.rarity}</small></div>
+                    <UnitIcon slug={unit.slug} name={unit.name} glowColor={getCardGlow(unit)} shiny={unitIsShiny(unit)} size={46} imageUrl={unit.imageUrl} />
+                    <div><strong>{unit.name}</strong><small style={{ color: getCardGlow(unit) }}>{unit.rarity}</small></div>
                     <span className="afford-card-price">{unit.label}</span>
                   </div>
                   <div className="afford-bar"><div style={{ width: `${unit.noPrice ? 0 : Math.min(100, (unit.share || 0) * 100)}%` }} /></div>
@@ -272,7 +332,13 @@ export default function Afford() {
               ))}
             </div>
           )}
-          {matches.length > 120 && <p className="afford-more">Showing the first 120 of {matches.length} results. Narrow the filters to see more.</p>}
+          {matches.length > 120 && (
+            <p className="afford-more">
+              Showing the first 120 of {matches.length} results
+              {visible.length > 120 ? `, plus the ${visible.length - 120} O/C and Shiny Omega rows` : ''}.
+              Narrow the filters to see more.
+            </p>
+          )}
         </>
       )}
 
@@ -281,7 +347,7 @@ export default function Afford() {
         the top of the range decides affordability. O/C units have no fixed price, so they show
         <strong>O/C</strong> and <strong>N/A</strong> units show their marker plus
         <strong> N/A%</strong> instead of an estimated number or percentage.
-        Shiny Omega units are listed from a {formatSiteNumber(SPECIAL_PRICE)} budget.
+        Shiny Omega units are listed from a {formatSiteNumber(SPECIAL_PRICE)} budget. The Trade value basis was removed; choose Gems or Coins.
       </p>
     </PageShell>
   );

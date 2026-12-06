@@ -5,10 +5,11 @@ import { formatExistCount } from '../../utils/existCountStore';
 import { useParams, Link, Navigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import PageShell from '../../components/PageShell';
+import SectionSubnav from '../../components/SectionSubnav';
 import { WIKI_NAV } from '../../config/navigation';
 import { getUnitBySlug } from '../../data/units';
 import { useData } from '../../context/DataContext';
-import { getRarityGlow, isShinyRarity } from '../../data/taxonomy';
+import { getRarityGlow, isShinyRarity, UNIT_RARITIES } from '../../data/taxonomy';
 import ShinyToggle from '../../components/ShinyToggle';
 import UnitIcon from '../../components/UnitIcon';
 import ThemeCutout, { getCutoutForRarity } from '../../components/ThemeCutout';
@@ -154,6 +155,7 @@ export default function UnitDetail() {
 
   return (
     <PageShell sidebarTitle="WIKI" navTree={WIKI_NAV}>
+      <SectionSubnav mode="wiki" activeRarity={unit.rarity} rarities={UNIT_RARITIES} />
       <p className="crumb">
         <Link to="/wiki/units">Units</Link> / <Link to={`/wiki/units/${encodeURIComponent(rarity)}`}>{rarity}</Link> / {unit.name}
       </p>

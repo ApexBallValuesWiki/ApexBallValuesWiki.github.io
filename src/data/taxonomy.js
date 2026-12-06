@@ -65,6 +65,12 @@ export const ITEM_CONSUMABLES = [
   'More Storage',
 ];
 
+// Restored dedicated WIKI / Values sections. Frost Keys were historically
+// listed as consumables; keep their legacy route working while exposing them
+// under the more accurate Artifacts section.
+export const ITEM_ARTIFACTS = ['Frost Key', 'Hard Frost Key'];
+export const ITEM_GAMEPASSES = [];
+
 export const ITEM_MATERIALS = [
   "Horseman's Cloak",
   'Rock',
@@ -322,17 +328,86 @@ const RARITY_ALIAS = {
   'Shiny ???': 'Omega',
 };
 
+// Shiny variants use their own rarity-derived colors instead of inheriting one
+// generic glow. This keeps the rarity read consistent across comparison,
+// affordability, and trade cards.
+export const SHINY_GLOWS = {
+  Normie: '#F7F0CE',
+  Odd: '#34E0B6',
+  Rare: '#2A66F5',
+  Awesome: '#7A2BD6',
+  Legendary: '#FFE33B',
+  Mythic: '#FF3D6E',
+  Transcendent: '#1C6B55',
+  Omega: '#e879f9',
+  '???': '#FFFFFF',
+};
+
+function shadeHex(hex, amount) {
+  const clean = String(hex).replace('#', '');
+  const full = clean.length === 3 ? clean.split('').map((c) => c + c).join('') : clean;
+  const num = parseInt(full, 16);
+  const target = amount >= 0 ? 255 : 0;
+  const ratio = Math.abs(amount);
+  const channel = (shift) => {
+    const value = (num >> shift) & 0xff;
+    return Math.round(value + (target - value) * ratio);
+  };
+  return `#${[16, 8, 0].map((shift) => channel(shift).toString(16).padStart(2, '0')).join('')}`;
+}
+
+const shinyPaletteCache = new Map();
+function shinyPalette(glow) {
+  if (shinyPaletteCache.has(glow)) return shinyPaletteCache.get(glow);
+  const palette = [0.5, 0.32, 0.14, 0, -0.18, -0.36].map((amount) => shadeHex(glow, amount));
+  shinyPaletteCache.set(glow, palette);
+  return palette;
+}
+
+export function baseRarityKey(rarityName) {
+  const bare = String(rarityName || '').replace(/^Shiny\s+/i, '').trim();
+  if (bare === '???') return '???';
+  return RARITY_ALIAS[bare] || bare;
+}
+
 export function getRarityPalette(rarityName) {
-  const key = RARITY_ALIAS[rarityName] || rarityName;
+  const name = String(rarityName || '');
+  if (/^Shiny\s+/i.test(name)) {
+    const shinyGlow = SHINY_GLOWS[baseRarityKey(name)];
+    if (shinyGlow) return shinyPalette(shinyGlow);
+  }
+  const key = RARITY_ALIAS[name] || name;
   return RARITY_PALETTES[key] || RARITY_PALETTES.Normie;
 }
 
 export function getRarityGlow(rarityName) {
-  return getRarityPalette(rarityName)[0];
+  const name = String(rarityName || '');
+  if (/^Shiny\s+/i.test(name)) {
+    const shinyGlow = SHINY_GLOWS[baseRarityKey(name)];
+    if (shinyGlow) return shinyGlow;
+  }
+  return getRarityPalette(name)[0];
 }
 
 export function isShinyRarity(rarityName) {
   return typeof rarityName === 'string' && rarityName.startsWith('Shiny');
+}
+
+export const SHINY_CARD_GLOW = '#e879f9';
+
+export function unitIsShiny(entity) {
+  if (!entity) return false;
+  return Boolean(entity.shiny || isShinyRarity(entity.rarity));
+}
+
+export function shinyAccent(rarityName) {
+  return SHINY_GLOWS[baseRarityKey(rarityName)] || SHINY_CARD_GLOW;
+}
+
+/** Accent colour for a card/hero: rarity colour, or the shiny rule above. */
+export function getCardGlow(entity) {
+  if (!entity) return '#ffffff';
+  return unitIsShiny(entity) ? shinyAccent(entity.rarity) : getRarityGlow(entity.rarity);
 }
 
 // DEMAND / SCARCITY BAR COLORS

@@ -1,12 +1,13 @@
 // ============================================================================
-// Origin tags — small badges showing where a unit comes from (Seasonal,
-// Exclusive, Unobtainable, Limited). "Normal" is the default tag for every
-// unit. The admin Tag dropdown writes `category`; wikiOverrides can override
-// it per unit. The scalar `category` wins over the static `categories` array
-// so admin edits always display on the cards.
+// Origin tags — badges showing obtainability tiers (Normal, Seasonal,
+// Exclusive, Limited, Unobtainable). Canonical tier ordering places Normal
+// units first, followed by Seasonal, Exclusive, Limited, and Unobtainable,
+// sorted strictly A-Z within each obtainability tier.
 // ============================================================================
 
 export const UNIT_TAGS = ['Normal', 'Seasonal', 'Exclusive', 'Unobtainable', 'Limited'];
+
+export const ORIGIN_TIER_ORDER = ['Normal', 'Seasonal', 'Exclusive', 'Limited', 'Unobtainable'];
 
 const TAG_STYLE = {
   Normal: { color: '#a7b0bd' },
@@ -19,8 +20,6 @@ const TAG_STYLE = {
 /**
  * Resolve the origin tag for a unit/entity object. Always returns
  * { label, color } — units without a special category get "Normal".
- *   originTag({ category: 'Seasonal' })  ->  { label: 'Seasonal', ... }
- *   originTag({})                        ->  { label: 'Normal', ... }
  */
 export function originTag(entity) {
   if (!entity) return { label: 'Normal', color: TAG_STYLE.Normal.color };
@@ -34,11 +33,37 @@ export function originTag(entity) {
   return { label, color: TAG_STYLE[label].color };
 }
 
+export function originRank(entity) {
+  const { label } = originTag(entity);
+  const idx = ORIGIN_TIER_ORDER.indexOf(label);
+  return idx === -1 ? ORIGIN_TIER_ORDER.length : idx;
+}
+
 /**
- * Map any stored category value onto the current tag list. Legacy values
- * ('Standard', removed tags like 'Event') and blanks become 'Normal'.
+ * Map any stored category value onto the current tag list.
  */
 export function normalizeUnitTag(value) {
   const clean = typeof value === 'string' ? value.trim() : '';
   return TAG_STYLE[clean] && clean !== 'Standard' ? clean : 'Normal';
+}
+
+/**
+ * Split a unit list into origin sections sorted A-Z inside each tier:
+ * Normal -> Seasonal -> Exclusive -> Limited -> Unobtainable.
+ */
+export function groupByOrigin(entities = []) {
+  const buckets = new Map();
+  for (const entity of entities) {
+    const { label, color } = originTag(entity);
+    if (!buckets.has(label)) buckets.set(label, { tag: label, color, units: [] });
+    buckets.get(label).units.push(entity);
+  }
+  return [...buckets.values()]
+    .sort((a, b) => ORIGIN_TIER_ORDER.indexOf(a.tag) - ORIGIN_TIER_ORDER.indexOf(b.tag))
+    .map((bucket) => ({
+      ...bucket,
+      units: [...bucket.units].sort((a, b) =>
+        (a.name || '').localeCompare(b.name || '', undefined, { sensitivity: 'base', numeric: true })
+      ),
+    }));
 }

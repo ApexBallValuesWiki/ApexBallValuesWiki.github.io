@@ -3,6 +3,9 @@
 // short-lived HMAC token in memory; the plaintext passcode is dropped.
 // Legacy workers fall back to passcode headers so an un-upgraded deployment
 // still lets editors work.
+// The role is resolved from the client roster rather than persisted in
+// browser-controlled storage; the Worker remains the authority for access.
+import { TEAM_MEMBERS } from './teamMembers';
 
 const EMAIL_KEY = 'apex-admin-email-v1';
 const PASSCODE_KEY = 'apex-admin-passcode-v1';
@@ -73,6 +76,12 @@ export function getAdminEmail() {
   const s = store();
   if (!s) return '';
   return (s.getItem(EMAIL_KEY) || '').trim().toLowerCase();
+}
+
+/** Resolve the UI role using the checked-in roster, never a client-set value. */
+export function getAdminRole() {
+  const email = getAdminEmail();
+  return email ? TEAM_MEMBERS[email]?.roleKey || null : null;
 }
 
 export function clearAdminCredentials() {

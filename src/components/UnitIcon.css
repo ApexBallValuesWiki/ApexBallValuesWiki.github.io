@@ -7,7 +7,7 @@
   border-radius: var(--radius-sm, 12px);
   overflow: visible;
   box-sizing: border-box;
-  transition: transform 340ms var(--ease-out);
+  transition: transform calc(260ms / var(--theme-speed, 1)) var(--ease-out);
 }
 
 .unit-icon:hover {
@@ -42,12 +42,11 @@
   align-items: center;
   justify-content: center;
   box-sizing: border-box;
-  transition: border-color 280ms var(--ease-out), box-shadow 280ms var(--ease-out);
+  transition: border-color calc(220ms / var(--theme-speed, 1)) var(--ease-out);
 }
 
 .unit-icon:hover .unit-icon-squircle {
   border-color: rgba(255, 255, 255, 0.36);
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.2);
 }
 
 .unit-icon-img {

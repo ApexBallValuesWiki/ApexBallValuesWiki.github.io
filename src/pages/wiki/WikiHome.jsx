@@ -8,19 +8,27 @@ import { getRarityGlow } from '../../data/taxonomy';
 import { WIKI_NAV } from '../../config/navigation';
 import { useData } from '../../context/DataContext';
 import { buildRarityBrowse } from '../../utils/rarityBrowse';
+import { itemIconFor } from '../../config/itemIcons';
+import { WIKI_ITEM_SECTIONS } from '../../config/wikiSections';
 // Decorative site icons only; unit records keep their existing artwork.
-import compareIcon from '../../assets/units/provided/golemball.png';
-import searchIcon from '../../assets/units/provided/mummyball.png';
-import omegaIcon from '../../assets/units/provided/omegaknight-omk.png';
-import shinyIcon from '../../assets/units/provided/wukongball.png';
+import { WIKI_PORTAL_ART, sectionArtFor } from '../../config/sectionArt';
 import './WikiHome.css';
 
 const WIKI_PORTALS = [
-  { to: '/wiki/compare', icon: compareIcon, label: 'Compare Units', sub: 'Side-by-side level stats & cost' },
-  { to: '/wiki/units/search', icon: searchIcon, label: 'Unit Search', sub: 'Filter by role, passives & DPS' },
-  { to: '/wiki/units/Omegas', icon: omegaIcon, label: 'Omega Stat Sheets', sub: 'Endgame upgrade paths & scaling' },
-  { to: '/wiki/units/Shiny%20Omegas', icon: shinyIcon, label: 'Shiny Index', sub: 'Shiny variants & stat multipliers' },
+  { to: '/wiki/compare', icon: WIKI_PORTAL_ART.compare, label: 'Unit Comparison', sub: 'Side-by-side unit stat cards & upgrades' },
+  { to: '/wiki/units/search', icon: WIKI_PORTAL_ART.search, label: 'Unit Search', sub: 'Filter by role, passives & DPS' },
+  { to: '/wiki/units/Omegas', icon: WIKI_PORTAL_ART.omega, label: 'Omega Stat Sheets', sub: 'Endgame upgrade paths & scaling' },
+  { to: '/wiki/units/Shiny%20Omegas', icon: WIKI_PORTAL_ART.shiny, label: 'Shiny Index', sub: 'Shiny variants & stat multipliers' },
 ];
+
+const WIKI_SECTION_LINKS = [
+  ...WIKI_ITEM_SECTIONS.map((section) => ({ to: `/wiki/${section.path}`, label: section.label, sub: 'Browse WIKI entries', art: sectionArtFor(section.path) })),
+  ...WIKI_PORTALS.map((p) => ({ to: p.to, label: p.label, sub: p.sub, art: p.icon })),
+];
+
+import DepthScene from '../../components/DepthScene';
+import KineticText from '../../components/KineticText';
+
 export default function WikiHome() {
   // Counts come from the LIVE roster, so editor-added / deleted units and
   // rarity edits are reflected immediately on the Browse by Rarity cards.
@@ -46,17 +54,23 @@ export default function WikiHome() {
         </p>
       </PageIntro>
 
-      {/* Distinct WIKI-Only World & Tool Portals Strip */}
-      <section className="wiki-portals-strip" aria-label="WIKI Categories">
-        {WIKI_PORTALS.map((p) => (
-          <Link key={p.to} to={p.to} className="wiki-portal-tile">
-            <span className="wiki-portal-icon" aria-hidden="true"><ThemeCutout as="span" src={p.icon} className="wiki-portal-art" /></span>
-            <div className="wiki-portal-text">
-              <strong>{p.label}</strong>
-              <span>{p.sub}</span>
-            </div>
-          </Link>
-        ))}
+      <DepthScene className="wiki-home-depth" />
+
+      <section className="wiki-restored-sections" aria-label="WIKI sections" style={{ margin: '28px 0 8px' }}>
+        <h2 style={{ margin: '0 0 12px', fontSize: '1.1rem' }}><KineticText text="Browse WIKI sections" /></h2>
+        <div className="wiki-browse-grid">
+          {WIKI_SECTION_LINKS.map((link) => (
+            <Link key={link.to} to={link.to} className="wiki-portal-tile wiki-browse-tile">
+              {link.art
+                ? <ThemeCutout as="span" src={link.art} className="wiki-section-art" />
+                : <span className="wiki-section-icon" aria-hidden="true">{itemIconFor(link.label)}</span>}
+              <div className="wiki-portal-text">
+                <strong>{link.label}</strong>
+                <span>{link.sub}</span>
+              </div>
+            </Link>
+          ))}
+        </div>
       </section>
 
       <UnitExplorer mode="wiki" />

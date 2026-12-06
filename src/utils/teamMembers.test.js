@@ -10,8 +10,8 @@ const workerSource = readFileSync(
 );
 
 function workerRoster() {
-  const match = workerSource.match(/const TEAM_ROLES = \{([\s\S]*?)\n\};/);
-  if (!match) throw new Error('TEAM_ROLES block not found in worker');
+  const match = workerSource.match(/const BASE_TEAM_ROLES = \{([\s\S]*?)\n\};/);
+  if (!match) throw new Error('BASE_TEAM_ROLES block not found in worker');
   const roles = {};
   const entry = /'([^']+@[^']+)'\s*:\s*'([^']+)'/g;
   let found;
@@ -20,7 +20,7 @@ function workerRoster() {
 }
 
 describe('team roster', () => {
-  it('mirrors the worker TEAM_ROLES exactly', () => {
+  it('mirrors the worker BASE_TEAM_ROLES exactly', () => {
     const worker = workerRoster();
     const client = Object.fromEntries(
       Object.entries(TEAM_MEMBERS).map(([email, member]) => [email, member.roleKey]),
@@ -44,7 +44,7 @@ describe('team roster', () => {
   });
 
   it('keeps credentials out of both rosters', () => {
-    const block = workerSource.match(/const TEAM_ROLES = \{([\s\S]*?)\n\};/)?.[1] || '';
+    const block = workerSource.match(/const BASE_TEAM_ROLES = \{([\s\S]*?)\n\};/)?.[1] || '';
     expect(block).not.toMatch(/\b(passcode|password|secret)\s*:/i);
     expect(JSON.stringify(TEAM_MEMBERS)).not.toMatch(/\b(passcode|password|secret)\s*:/i);
   });

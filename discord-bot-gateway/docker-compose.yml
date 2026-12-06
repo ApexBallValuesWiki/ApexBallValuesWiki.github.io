@@ -1,0 +1,27 @@
+services:
+  apex-discord-bot:
+    build: .
+    container_name: apex-discord-bot
+    init: true
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: production
+      PORT: "8787"
+      BOT_DATA_DIR: /app/data/runtime
+    ports:
+      - "8787:8787"
+    volumes:
+      - ./data/runtime:/app/data/runtime
+    stop_grace_period: 30s
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:8787/health').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 120s

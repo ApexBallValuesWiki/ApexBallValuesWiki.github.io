@@ -295,6 +295,8 @@ export default function Holo3DScene({
     let width = 0;
     let height = 0;
     let dpr = 1;
+    let isVisible = true;
+    let isPaused = false;
 
     let pointerTargetX = 0;
     let pointerTargetY = 0;
@@ -311,9 +313,20 @@ export default function Holo3DScene({
 
     let scrollProgress = 0;
     let targetScrollProgress = 0;
+    let speedMultiplier = 1;
 
     let accentRgb = [0.68, 0.8, 1.0];
     let secondaryRgb = [0.44, 0.62, 0.95];
+
+    function readMotionState() {
+      const root = document.documentElement;
+      const animAttr = root.dataset.animSpeed;
+      const motionOff = root.dataset.motion === 'off' || animAttr === 'none';
+      const osReduced = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches && root.dataset.motion !== 'on';
+      isPaused = Boolean(motionOff || osReduced || document.hidden);
+      const rawSpeed = parseFloat(getComputedStyle(root).getPropertyValue('--theme-speed'));
+      speedMultiplier = Number.isFinite(rawSpeed) && rawSpeed > 0 ? Math.min(2, rawSpeed) : 1;
+    }
 
     function refreshThemeColors() {
       const style = getComputedStyle(document.documentElement);
@@ -322,11 +335,15 @@ export default function Holo3DScene({
         style.getPropertyValue('--accent-secondary') || rawAccent;
       accentRgb = parseHexToRgbNormalized(rawAccent);
       secondaryRgb = parseHexToRgbNormalized(rawSecondary);
+      readMotionState();
     }
 
     function resize() {
       const rect = canvas.getBoundingClientRect();
-      dpr = Math.min(window.devicePixelRatio || 1, 1.0);
+      // Silk-aurora waves have zero crisp 1px edges; clamping fill scale to 0.75
+      // on >= 1800px 2K screens preserves identical smoothness with 44% less GPU work.
+      const maxScale = rect.width >= 1800 ? 0.75 : 1.0;
+      dpr = Math.min(window.devicePixelRatio || 1, maxScale);
       width = Math.max(1, Math.floor(rect.width * dpr));
       height = Math.max(1, Math.floor(rect.height * dpr));
       if (canvas.width !== width || canvas.height !== height) {
@@ -444,15 +461,13 @@ export default function Holo3DScene({
       }
     }
 
-    const startTime = performance.now();
-    let frameCount = 0;
+    let accumTime = 0;
+    let lastFrameAt = 0;
 
-    function render(now) {
-      rafId = requestAnimationFrame(render);
-      frameCount++;
-      if (frameCount % 90 === 1) {
-        refreshThemeColors();
-      }
+    function drawFrame(now) {
+      const dt = lastFrameAt ? Math.min(0.05, (now - lastFrameAt) / 1000) : 0.016;
+      lastFrameAt = now;
+      if (!isPaused) accumTime += dt * speedMultiplier;
 
       pointerX += (pointerTargetX - pointerX) * 0.06;
       pointerY += (pointerTargetY - pointerY) * 0.06;
@@ -461,12 +476,10 @@ export default function Holo3DScene({
       flowTargetY *= 0.985;
       scrollProgress += (targetScrollProgress - scrollProgress) * 0.08;
 
-      const timeSec = (now - startTime) * 0.001;
-
       if (gl && program) {
         gl.useProgram(program);
         gl.uniform2f(uResolutionLoc, width, height);
-        gl.uniform1f(uTimeLoc, timeSec);
+        gl.uniform1f(uTimeLoc, accumTime);
         gl.uniform1f(uScrollLoc, scrollProgress);
         gl.uniform2f(uPointerLoc, pointerX, pointerY);
         gl.uniform2f(uFlowOffsetLoc, flowX, flowY);
@@ -479,26 +492,68 @@ export default function Holo3DScene({
         );
         gl.drawArrays(gl.TRIANGLES, 0, 6);
       } else {
-        render2DFallback(timeSec);
+        render2DFallback(accumTime);
       }
     }
+
+    function render(now) {
+      rafId = 0;
+      drawFrame(now);
+      if (isVisible && !isPaused) {
+        rafId = requestAnimationFrame(render);
+      } else {
+        lastFrameAt = 0;
+      }
+    }
+
+    function ensureLoop() {
+      readMotionState();
+      if (isVisible && !isPaused) {
+        if (!rafId) rafId = requestAnimationFrame(render);
+      } else {
+        if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+        lastFrameAt = 0;
+        drawFrame(performance.now());
+      }
+    }
+
+    const observer = typeof IntersectionObserver === 'function'
+      ? new IntersectionObserver(([entry]) => {
+        isVisible = Boolean(entry?.isIntersecting);
+        ensureLoop();
+      }, { rootMargin: '80px' })
+      : null;
+    if (observer) observer.observe(canvas);
 
     refreshThemeColors();
     resize();
     updateScroll();
-    rafId = requestAnimationFrame(render);
+    drawFrame(performance.now());
+    ensureLoop();
 
+    const onThemeOrUx = () => {
+      refreshThemeColors();
+      drawFrame(performance.now());
+      ensureLoop();
+    };
     window.addEventListener('resize', resize, { passive: true });
     window.addEventListener('scroll', updateScroll, { passive: true });
     window.addEventListener('pointermove', onPointerMove, { passive: true });
+    window.addEventListener('apex-theme-updated', onThemeOrUx);
+    window.addEventListener('apex-ux-updated', onThemeOrUx);
+    document.addEventListener('visibilitychange', ensureLoop);
     canvas.addEventListener('pointerdown', onPointerDown);
     window.addEventListener('pointerup', onPointerUp, { passive: true });
 
     return () => {
       if (rafId) cancelAnimationFrame(rafId);
+      observer?.disconnect();
       window.removeEventListener('resize', resize);
       window.removeEventListener('scroll', updateScroll);
       window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('apex-theme-updated', onThemeOrUx);
+      window.removeEventListener('apex-ux-updated', onThemeOrUx);
+      document.removeEventListener('visibilitychange', ensureLoop);
       canvas.removeEventListener('pointerdown', onPointerDown);
       window.removeEventListener('pointerup', onPointerUp);
       if (gl && quadBuffer) gl.deleteBuffer(quadBuffer);

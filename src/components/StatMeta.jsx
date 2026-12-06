@@ -1,3 +1,6 @@
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+
 // ============================================================================
 // StatMeta — shared icons + compact hover/focus tooltips for the stat labels
 // used across the wiki (unit cards, values list, value detail). No glossary
@@ -12,6 +15,8 @@ export const TERM_TIPS = {
   demand: 'How wanted the unit is right now.',
   scarcity: 'How rare it is in circulation.',
   status: 'Current market trend.',
+  overpays: 'Whether this unit can be traded for more than its listed value.',
+  underpays: 'Whether this unit usually trades for less than its listed value.',
   damage: 'Damage dealt per attack.',
   cooldown: 'Seconds between attacks.',
   range: 'Attack reach.',
@@ -25,6 +30,54 @@ export const TERM_TIPS = {
   budget: 'Maximum spend. Try 20M, 300M or 1B.',
 };
 
+// Short heading shown inside the redesigned tooltip card.
+const TERM_TITLES = {
+  value: 'Trade value',
+  gems: 'Gem price',
+  coins: 'Coin price',
+  demand: 'Demand',
+  scarcity: 'Scarcity',
+  status: 'Market status',
+  overpays: 'Gets overpays',
+  underpays: 'Gets underpays',
+  damage: 'Damage',
+  cooldown: 'Cooldown',
+  range: 'Range',
+  placement: 'Placement limit',
+  dps: 'DPS',
+  costPerDps: 'Cost per DPS',
+  upgradeCost: 'Upgrade cost',
+  tradeValue: 'Trade value',
+  rarity: 'Rarity',
+  shiny: 'Shiny',
+  budget: 'Budget',
+};
+
+// One accent per stat, so the tooltip card matches the number it explains.
+// These are the SITE'S canonical accents: the value pillow paints Demand in
+// `demand` and Scarcity in `scarcity` from this exact table (operator,
+// 2026-11-13: "the same green / golden orange it says on the tooltip").
+export const TERM_ACCENTS = {
+  value: '#59d1ff',
+  gems: '#c084fc',
+  coins: '#facc15',
+  demand: '#4ade80',
+  scarcity: '#fb923c',
+  status: '#e5e7eb',
+  overpays: '#34d399',
+  underpays: '#fb7185',
+  dps: '#f87171',
+  damage: '#f87171',
+  cooldown: '#60a5fa',
+  range: '#34d399',
+  placement: '#a78bfa',
+  costPerDps: '#fbbf24',
+  upgradeCost: '#fbbf24',
+  tradeValue: '#59d1ff',
+  rarity: '#c084fc',
+  shiny: '#facc15',
+  budget: '#4ade80',
+};
 // Minimal stroke icons (16x16, currentColor) — one per stat term.
 const ICONS = {
   value: (
@@ -59,6 +112,20 @@ const ICONS = {
   status: (
     <>
       <path d="M1.5 8 h3 l2-4.5 3 9 2-4.5 h3" />
+    </>
+  ),
+  overpays: (
+    <>
+      <path d="M8 13 V4" />
+      <path d="M4.5 7.5 L8 4 l3.5 3.5" />
+      <path d="M3 14 h10" />
+    </>
+  ),
+  underpays: (
+    <>
+      <path d="M8 3 v9" />
+      <path d="M4.5 8.5 L8 12 l3.5-3.5" />
+      <path d="M3 14 h10" />
     </>
   ),
   damage: (
@@ -116,21 +183,152 @@ export function StatIcon({ name, size = 12, className = 'stat-icon' }) {
 }
 
 /**
- * A stat label with its icon and a short hover/focus tooltip.
- *   <TermTip term="gems">Gems</TermTip>
+ * A stat label with its icon and a tooltip card.
+ *
+ * The card is rendered through a PORTAL on document.body and positioned with
+ * `position: fixed`, so it can never be cropped by a card's `overflow: hidden`
+ * (unit cards clip their content) or by a table/list container. It opens on
+ * hover AND on keyboard focus, prefers the space above the label and flips
+ * below when there is not enough room, then clamps itself inside the viewport.
  */
-export function TermTip({ term, children, className = '' }) {
+export function TermTip({ term, children, className = '', icon = true }) {
   const tip = TERM_TIPS[term];
+  const triggerRef = useRef(null);
+  const popRef = useRef(null);
+  const openScrollYRef = useRef(0);
+  const [open, setOpen] = useState(false);
+  const [pinned, setPinned] = useState(false);
+  const [coords, setCoords] = useState(null);
+
+  const place = useCallback(() => {
+    const trigger = triggerRef.current;
+    const pop = popRef.current;
+    if (!trigger) return;
+    const rect = trigger.getBoundingClientRect();
+    const popRect = pop ? pop.getBoundingClientRect() : { width: 244, height: 84 };
+    const gap = 12;
+    const viewportW = window.innerWidth || 1024;
+    const viewportH = window.innerHeight || 768;
+    const above = rect.top - popRect.height - gap;
+    const below = rect.bottom + gap;
+    const flipBelow = above < 8 && below + popRect.height < viewportH - 8;
+    const top = flipBelow ? below : Math.max(8, above);
+    const wanted = rect.left + rect.width / 2 - popRect.width / 2;
+    const left = Math.min(Math.max(8, wanted), Math.max(8, viewportW - popRect.width - 8));
+    setCoords({
+      top,
+      left,
+      placement: flipBelow ? 'below' : 'above',
+      arrowX: Math.min(Math.max(14, rect.left + rect.width / 2 - left), popRect.width - 14),
+      maxWidth: Math.min(288, viewportW - 24),
+    });
+  }, []);
+
+  useLayoutEffect(() => {
+    if (!open) return undefined;
+    place();
+    const raf = typeof requestAnimationFrame === 'function' ? requestAnimationFrame(place) : null;
+    return () => { if (raf) cancelAnimationFrame(raf); };
+  }, [open, place]);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    openScrollYRef.current = window.scrollY || 0;
+    const close = (event) => {
+      if (triggerRef.current?.contains(event.target)) return;
+      if (popRef.current?.contains(event.target)) return;
+      setPinned(false);
+      setOpen(false);
+    };
+    const onKey = (event) => {
+      if (event.key === 'Escape') {
+        setPinned(false);
+        setOpen(false);
+      }
+    };
+    const onScroll = () => {
+      if (Math.abs((window.scrollY || 0) - openScrollYRef.current) > 28) {
+        setPinned(false);
+        setOpen(false);
+      } else {
+        place();
+      }
+    };
+    document.addEventListener('pointerdown', close, true);
+    document.addEventListener('keydown', onKey);
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll, { passive: true });
+    return () => {
+      document.removeEventListener('pointerdown', close, true);
+      document.removeEventListener('keydown', onKey);
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onScroll);
+    };
+  }, [open, place]);
+
   if (!tip) return <span className={className}>{children}</span>;
+  const title = TERM_TITLES[term] || children;
+
+  const pop = open && typeof document !== 'undefined'
+    ? createPortal(
+      <span
+        ref={popRef}
+        className={`term-tip-pop term-tip-pop-fixed is-${coords?.placement || 'above'}`}
+        role="tooltip"
+        style={{
+          top: coords?.top ?? -9999,
+          left: coords?.left ?? -9999,
+          '--arrow-x': `${coords?.arrowX ?? 20}px`,
+          '--tip-accent': TERM_ACCENTS[term] || '#8b7cff',
+          maxWidth: coords?.maxWidth ? `${coords.maxWidth}px` : undefined,
+        }}
+      >
+        <span className="term-tip-pop-head">
+          <StatIcon name={term} size={13} />
+          <strong>{title}</strong>
+        </span>
+        <span className="term-tip-pop-body">{tip}</span>
+        <span className="term-tip-pop-arrow" aria-hidden="true" />
+      </span>,
+      document.body
+    )
+    : null;
+
+  const toggleTap = (event) => {
+    event.stopPropagation();
+    event.preventDefault();
+    setPinned((wasPinned) => {
+      const next = !wasPinned;
+      setOpen(next);
+      return next;
+    });
+  };
+
   return (
-    <span
-      className={`term-tip ${className}`.trim()}
-      data-tip={tip}
-      tabIndex={0}
-      aria-label={`${children} — ${tip}`}
-    >
-      <StatIcon name={term} />
-      {children}
-    </span>
+    <>
+      <span
+        ref={triggerRef}
+        className={`term-tip ${className}`.trim()}
+        role="button"
+        tabIndex={0}
+        aria-expanded={open}
+        aria-label={`${children} — ${tip}`}
+        onMouseEnter={() => { if (!pinned) setOpen(true); }}
+        onMouseLeave={() => { if (!pinned) setOpen(false); }}
+        onFocus={() => setOpen(true)}
+        onBlur={() => { if (!pinned) setOpen(false); }}
+        onClick={toggleTap}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter' || event.key === ' ') {
+            toggleTap(event);
+          }
+        }}
+        style={TERM_ACCENTS[term] ? { '--tip-accent': TERM_ACCENTS[term] } : undefined}
+      >
+        {icon && <StatIcon name={term} />}
+        <span className="term-tip-text">{children}</span>
+      </span>
+      {pop}
+    </>
   );
 }

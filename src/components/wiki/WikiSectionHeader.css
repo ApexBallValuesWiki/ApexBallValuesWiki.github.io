@@ -1,0 +1,148 @@
+/* Unified Value / WIKI top panel styling across Items & Gear, Skins, Maps, and Reforges */
+.wsh {
+  --wsh-accent: var(--accent, #ffffff);
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 20px;
+  padding: 26px 30px;
+  margin: 0 0 26px;
+  border-radius: var(--radius-lg, 22px);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  background:
+    radial-gradient(65% 95% at 88% 50%, color-mix(in srgb, var(--wsh-accent) 16%, transparent), transparent 72%),
+    linear-gradient(160deg, #09090e 0%, #040407 58%, #000000 100%);
+  box-shadow:
+    0 20px 52px rgba(0, 0, 0, 0.76),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+.wsh-cutout {
+  position: absolute;
+  right: 24px;
+  top: -16px;
+  width: 175px;
+  height: 175px;
+  opacity: 0.24;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.wsh-text {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.wsh-crumb {
+  margin: 0;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--text-faint);
+}
+
+.wsh-crumb a {
+  color: var(--text-faint);
+  text-decoration: none;
+}
+
+.wsh-crumb a:hover {
+  color: var(--text, #fff);
+}
+
+.wsh-title-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.wsh-dot {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: var(--wsh-accent);
+  box-shadow: 0 0 14px var(--wsh-accent);
+}
+
+.wsh-title-row h1 {
+  margin: 0;
+  font-size: clamp(1.85rem, 3vw, 2.55rem);
+  font-weight: 900;
+  letter-spacing: -0.032em;
+  line-height: 1.08;
+}
+
+.wsh-sub {
+  margin: 2px 0 0;
+  max-width: 68ch;
+  font-size: 0.84rem;
+  font-weight: 500;
+  line-height: 1.5;
+  color: var(--text-dim);
+}
+
+.wsh-actions {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.wsh-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 8px 16px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(10, 10, 14, 0.82);
+  color: var(--text);
+  font-size: 0.74rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  text-decoration: none;
+  transition:
+    border-color 160ms var(--ease-out, ease),
+    background-color 160ms var(--ease-out, ease),
+    color 160ms var(--ease-out, ease),
+    transform 160ms var(--ease-out, ease);
+}
+
+.wsh-btn:hover {
+  border-color: var(--wsh-accent);
+}
+
+.wsh-btn.primary {
+  background: var(--wsh-accent);
+  border-color: var(--wsh-accent);
+  color: #000000;
+  box-shadow: 0 10px 24px color-mix(in srgb, var(--wsh-accent) 26%, transparent);
+}
+
+.wsh-btn.primary:hover {
+  color: #000000;
+  filter: brightness(1.08);
+}
+
+@media (max-width: 680px) {
+  .wsh {
+    padding: 20px;
+  }
+
+  .wsh-cutout {
+    width: 120px;
+    height: 120px;
+    opacity: 0.16;
+  }
+}

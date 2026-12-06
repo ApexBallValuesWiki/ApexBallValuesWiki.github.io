@@ -1,20 +1,20 @@
 /* ============================================================================
-   REWARD VFX — layers for the achievement-unlocked reward themes.
-   All layers sit behind page content (z-index -1, above HoloBackground's
-   own -1 stacking order by DOM order) and never intercept input.
+   REWARD VFX — layers for achievement-unlocked reward themes.
+   All layers sit behind page content (z-index: var(--z-bg, -1)) and never
+   intercept input.
    ========================================================================== */
 
 .reward-float-canvas,
 .reward-rain-canvas,
-.reward-money-canvas,
-.reward-aurora {
+.reward-money-grid,
+.reward-aurora,
+.reward-completionist-aura {
   position: fixed;
   inset: 0;
-  z-index: -1;
+  z-index: var(--z-bg, -1);
   pointer-events: none;
 }
 
-/* --- Knowledge: rising glyphs + sparkles ---------------------------------- */
 .reward-float-canvas,
 .reward-rain-canvas {
   width: 100vw;
@@ -22,22 +22,46 @@
 }
 
 /* --- Money Grid (Ballonomics) -----------------------------------------------
-   A canvas lattice locked to the site grid: same 140px cell, same drift
-   (translate 0 -> 140,140 over 30s / theme-speed) as HoloBackground's
-   .holo-grid, so the coins + gems feel baked into the grid itself.
-   The canvas is oversized by one cell and inset -140px so the drift never
-   reveals an empty edge. No images — everything is drawn + tinted. */
-.reward-money-canvas {
+   Tiled 420x420 pattern canvas (< 700 KB vs full-screen 68 MB canvas).
+   Matches HoloBackground's 140px lattice while GPU-compositing cleanly. */
+.reward-money-grid {
   inset: -140px;
-  width: calc(100vw + 140px);
-  height: calc(100vh + 140px);
-  opacity: calc(0.28 + var(--reward-intensity, 0.5) * 0.55);
+  width: calc(100vw + 280px);
+  height: calc(100vh + 280px);
+  background-repeat: repeat;
+  background-size: 420px 420px;
+  opacity: calc(0.32 + var(--reward-intensity, 0.5) * 0.56);
   animation: reward-money-drift calc(30s / var(--theme-speed, 1)) linear infinite;
 }
 
 @keyframes reward-money-drift {
-  0% { transform: translate(0, 0); }
-  100% { transform: translate(140px, 140px); }
+  0% { transform: translate3d(0, 0, 0); }
+  100% { transform: translate3d(140px, 140px, 0); }
+}
+
+.reward-money-bursts {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-bg, -1);
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.reward-money-ripple {
+  position: fixed;
+  width: 58px;
+  height: 58px;
+  margin-left: -29px;
+  margin-top: -29px;
+  border-radius: 50%;
+  border: 1.5px solid color-mix(in srgb, var(--reward-color, #ffd94d) 80%, #ffffff);
+  box-shadow: 0 0 18px color-mix(in srgb, var(--reward-color, #ffd94d) 42%, transparent);
+  animation: reward-money-pop calc(620ms / var(--theme-speed, 1)) cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes reward-money-pop {
+  from { transform: scale(0.35); opacity: 0.9; }
+  to { transform: scale(1.65); opacity: 0; }
 }
 
 /* --- Premium Aura / APEX Team ---------------------------------------------- */
@@ -52,7 +76,7 @@
 .reward-aurora.admin {
   background:
     radial-gradient(60% 45% at 12% 6%, color-mix(in srgb, var(--reward-color, #ffd76a) 20%, transparent), transparent 70%),
-    radial-gradient(50% 40% at 88% 18%, color-mix(in srgb, #ff4d5e 10%, transparent), transparent 70%),
+    radial-gradient(50% 40% at 88% 18%, color-mix(in srgb, var(--accent, #4d9dff) 12%, transparent), transparent 70%),
     radial-gradient(75% 60% at 50% 105%, color-mix(in srgb, var(--reward-color, #ffd76a) 14%, transparent), transparent 78%);
 }
 
@@ -61,7 +85,69 @@
   to { opacity: 1; transform: translate3d(0, -12px, 0); }
 }
 
-/* --- Gilded cards for premium/admin (the wiki's real card surfaces) -------- */
+/* --- Golden Completionist (Customizable Foil & Aura driven by Theme + Reward Color) --- */
+.reward-completionist-aura {
+  background:
+    radial-gradient(72% 48% at 18% 0%, color-mix(in srgb, var(--reward-color, #f7d060) 18%, transparent), transparent 68%),
+    radial-gradient(65% 48% at 84% 10%, color-mix(in srgb, var(--accent, #4d9dff) 14%, transparent), transparent 68%),
+    radial-gradient(85% 58% at 50% 100%, color-mix(in srgb, var(--reward-color, #f7d060) 14%, transparent), transparent 72%);
+}
+
+html[data-reward='completionist'] .card,
+html[data-reward='completionist'] .home-card,
+html[data-reward='completionist'] .unit-card,
+html[data-reward='completionist'] .uv-card,
+html[data-reward='completionist'] .entity-card,
+html[data-reward='completionist'] .theme-section-card,
+html[data-reward='completionist'] .ach-card,
+html[data-reward='completionist'] .ach-track-card,
+html[data-reward='completionist'] .page-intro,
+html[data-reward='completionist'] .ts-hero {
+  border-color: color-mix(in srgb, var(--reward-color, #f7d060) 58%, transparent) !important;
+  background-image:
+    linear-gradient(
+      135deg,
+      color-mix(in srgb, var(--reward-color, #f7d060) 10%, transparent) 0%,
+      color-mix(in srgb, var(--accent, #4d9dff) 4%, transparent) 48%,
+      transparent 78%
+    ) !important;
+  box-shadow:
+    0 16px 40px rgba(0, 0, 0, 0.55),
+    0 0 calc(28px * (0.4 + var(--reward-intensity, 0.5))) color-mix(in srgb, var(--reward-color, #f7d060) 24%, transparent),
+    inset 0 1px 0 color-mix(in srgb, var(--reward-color, #f7d060) 40%, #ffffff),
+    inset 0 -1px 0 color-mix(in srgb, var(--reward-color, #f7d060) 32%, transparent) !important;
+}
+
+html[data-reward='completionist'] .unit-card-stripe {
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--reward-color, #f7d060) 72%, #000000),
+    var(--reward-color, #f7d060),
+    color-mix(in srgb, var(--reward-color, #f7d060) 60%, #ffffff),
+    var(--accent, #f7d060),
+    color-mix(in srgb, var(--reward-color, #f7d060) 72%, #000000)
+  ) !important;
+}
+
+html[data-reward='completionist'] h1:not(:has(.kt-unit)):not(:has(.kt-letter)),
+html[data-reward='completionist'] .ts-hero-title:not(:has(.kt-unit)),
+html[data-reward='completionist'] h1 .kt-unit,
+html[data-reward='completionist'] h1 .kt-letter,
+html[data-reward='completionist'] .ts-hero-title .kt-unit {
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--reward-color, #f7d060) 38%, var(--text, #ffffff)) 0%,
+    var(--reward-color, #f7d060) 50%,
+    color-mix(in srgb, var(--reward-color, #f7d060) 68%, var(--accent, #4d9dff)) 100%
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+  filter: drop-shadow(0 0 16px color-mix(in srgb, var(--reward-color, #f7d060) 42%, transparent));
+}
+
+/* --- Gilded cards for premium/admin ---------------------------------------- */
 html[data-reward='premium'] .card,
 html[data-reward='premium'] .home-card,
 html[data-reward='premium'] .unit-card,
@@ -79,14 +165,10 @@ html[data-reward='admin'] .ach-card {
 
 html[data-reward='premium'] h1,
 html[data-reward='admin'] h1 {
-  /* NB: the hero h1 runs a glitch-flicker animation that pins text-shadow
-     to none (animations beat inline styles), so glow via filter instead. */
   filter: drop-shadow(0 0 22px var(--reward-glow, rgba(255, 215, 106, 0.45)));
 }
 
-/* --- Retro Ball (Balling) ---------------------------------------------------
-   Blocky UI: zero radii, chunky borders with hard offset shadows, and the
-   arcade-inspired styling that keeps the site font consistent. */
+/* --- Retro Ball (Balling) -------------------------------------------------- */
 html[data-reward='retro'] *,
 html[data-reward='retro'] *::before,
 html[data-reward='retro'] *::after {
@@ -111,37 +193,90 @@ html[data-reward='retro'] canvas {
   image-rendering: pixelated;
 }
 
+html[data-reward='retro'][data-retro-font='on'] {
+  --font: 'Press Start 2P', 'Courier New', monospace;
+  font-size: 11.5px;
+}
+
 html[data-reward='retro'][data-retro-font='on'] body,
+html[data-reward='retro'][data-retro-font='on'] h1,
+html[data-reward='retro'][data-retro-font='on'] h2,
+html[data-reward='retro'][data-retro-font='on'] h3,
+html[data-reward='retro'][data-retro-font='on'] h4,
+html[data-reward='retro'][data-retro-font='on'] h5,
+html[data-reward='retro'][data-retro-font='on'] h6,
+html[data-reward='retro'][data-retro-font='on'] p,
+html[data-reward='retro'][data-retro-font='on'] a,
+html[data-reward='retro'][data-retro-font='on'] li,
+html[data-reward='retro'][data-retro-font='on'] span,
+html[data-reward='retro'][data-retro-font='on'] strong,
+html[data-reward='retro'][data-retro-font='on'] small,
+html[data-reward='retro'][data-retro-font='on'] label,
 html[data-reward='retro'][data-retro-font='on'] button,
 html[data-reward='retro'][data-retro-font='on'] input,
 html[data-reward='retro'][data-retro-font='on'] select,
+html[data-reward='retro'][data-retro-font='on'] textarea,
+html[data-reward='retro'][data-retro-font='on'] th,
+html[data-reward='retro'][data-retro-font='on'] td,
+html[data-reward='retro'][data-retro-font='on'] code,
 html[data-reward='retro'][data-retro-font='on'] .card,
 html[data-reward='retro'][data-retro-font='on'] .home-card,
 html[data-reward='retro'][data-retro-font='on'] .unit-card,
+html[data-reward='retro'][data-retro-font='on'] .uv-card,
+html[data-reward='retro'][data-retro-font='on'] .entity-card,
 html[data-reward='retro'][data-retro-font='on'] .theme-section-card,
-html[data-reward='retro'][data-retro-font='on'] .ach-card {
-  font-family: var(--font);
+html[data-reward='retro'][data-retro-font='on'] .ach-card,
+html[data-reward='retro'][data-retro-font='on'] .nav-item,
+html[data-reward='retro'][data-retro-font='on'] .brand-lockup,
+html[data-reward='retro'][data-retro-font='on'] .apex-hero-display,
+html[data-reward='retro'][data-retro-font='on'] .apex-guide-card {
+  font-family: 'Press Start 2P', 'Courier New', monospace;
   font-weight: 400;
-  letter-spacing: 0.02em;
+  letter-spacing: 0.015em;
 }
 
-/* Reserved legacy retro sizing — soften sizes a touch so
-   opt-in retro text stays on the card instead of overflowing it. */
 html[data-reward='retro'][data-retro-font='on'] body {
-  font-size: 0.88em;
-  line-height: 1.65;
+  font-size: 0.78rem;
+  line-height: 1.75;
+}
+html[data-reward='retro'][data-retro-font='on'] h1,
+html[data-reward='retro'][data-retro-font='on'] .ts-hero-title {
+  font-size: clamp(1.15rem, 3vw, 2.2rem);
+  line-height: 1.35;
+}
+html[data-reward='retro'][data-retro-font='on'] .apex-hero-display {
+  font-size: clamp(3rem, min(14vw, 25dvh), 14rem);
+  letter-spacing: 0.02em;
+}
+html[data-reward='retro'][data-retro-font='on'] h2 {
+  font-size: clamp(0.85rem, 2vw, 1.3rem);
+  line-height: 1.45;
+}
+html[data-reward='retro'][data-retro-font='on'] .nav-item,
+html[data-reward='retro'][data-retro-font='on'] button,
+html[data-reward='retro'][data-retro-font='on'] input,
+html[data-reward='retro'][data-retro-font='on'] select {
+  font-size: 0.68rem;
 }
 html[data-reward='retro'][data-retro-font='on'] .unit-card-stat-label,
 html[data-reward='retro'][data-retro-font='on'] .uv-stat-label,
 html[data-reward='retro'][data-retro-font='on'] .home-card-desc,
 html[data-reward='retro'][data-retro-font='on'] .home-card-note,
-html[data-reward='retro'][data-retro-font='on'] .ach-desc {
-  font-size: 0.62rem;
+html[data-reward='retro'][data-retro-font='on'] .ach-desc,
+html[data-reward='retro'][data-retro-font='on'] .mbn-label {
+  font-size: 0.6rem;
 }
 
 /* --- Motion safety --------------------------------------------------------- */
-@media (prefers-reduced-motion: reduce) {html:not([data-motion="on"]) .reward-money-canvas, html:not([data-motion="on"]) .reward-aurora {
+html[data-anim-speed="none"] .reward-money-grid,
+html[data-anim-speed="none"] .reward-aurora,
+html[data-motion="off"] .reward-money-grid,
+html[data-motion="off"] .reward-aurora {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  html:not([data-motion="on"]) .reward-money-grid,
+  html:not([data-motion="on"]) .reward-aurora {
     animation: none;
   }
 }
-

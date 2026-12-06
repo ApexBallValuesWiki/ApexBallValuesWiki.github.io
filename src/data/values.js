@@ -50,7 +50,11 @@ function withComputedValue(entry) {
 }
 
 export const UNIT_VALUES = ALL_UNITS.map(withComputedValue);
-export const CONSUMABLE_VALUES = ALL_ITEMS.map(withComputedValue);
+export const ITEM_VALUES = ALL_ITEMS
+  .filter((item) => item.group !== 'Materials' && item.group !== 'Material')
+  .map(withComputedValue);
+// Backwards-compatible alias for older imports.
+export const CONSUMABLE_VALUES = ITEM_VALUES;
 
 export function getUnitValueBySlug(slug) {
   return UNIT_VALUES.find((u) => u.slug === slug);
@@ -63,7 +67,7 @@ export function getUnitValueBySlug(slug) {
 // automatically shows up everywhere, including the calculator.
 export const ALL_VALUE_ENTRIES = [
   ...UNIT_VALUES.map((u) => ({ ...u, kind: 'unit' })),
-  ...CONSUMABLE_VALUES.map((c) => ({ ...c, kind: 'item' })),
+  ...ITEM_VALUES.map((c) => ({ ...c, kind: 'item' })),
 ];
 
 export function getValueEntryBySlug(slug) {

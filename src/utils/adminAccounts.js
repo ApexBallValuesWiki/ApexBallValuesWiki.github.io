@@ -52,6 +52,18 @@ export function bootstrapAdminAccount(secret) {
   return request('/admin/bootstrap', { method: 'POST', body: { secret }, auth: false });
 }
 
+/** Public read of the Shiny O/C ranking; failures leave the local ranking in use. */
+export async function getOCRanks() {
+  const response = await fetch(`${APEX_KV_URL}/oc-ranks`, { cache: 'no-store' }).catch(() => null);
+  if (!response?.ok) return [];
+  try {
+    const data = await response.json();
+    return Array.isArray(data?.ranks) ? data.ranks : [];
+  } catch {
+    return [];
+  }
+}
+
 /** Sign-in probe used by the gate: parses the worker's actionable error code. */
 export async function probeAdminLogin(email, passcode) {
   const response = await fetch(`${APEX_KV_URL}/login`, {

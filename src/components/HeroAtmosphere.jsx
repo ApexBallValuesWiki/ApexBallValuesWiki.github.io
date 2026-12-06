@@ -1,6 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
 import { loadUXSettings } from '../utils/uxSettings';
 
+// Check WebGL capability once per page session instead of creating a new
+// WebGL context on every window resize event.
+let cachedWebglSupport = null;
+function hasWebglSupport() {
+  if (cachedWebglSupport !== null) return cachedWebglSupport;
+  try {
+    const canvas = document.createElement('canvas');
+    cachedWebglSupport = Boolean(canvas.getContext('webgl2') || canvas.getContext('webgl'));
+  } catch {
+    cachedWebglSupport = false;
+  }
+  return cachedWebglSupport;
+}
+
 // A quiet, scroll-responsive 3D star field behind the existing unit render.
 // Touch, reduced motion, disabled scenes and WebGL failures keep the CSS sky.
 export default function HeroAtmosphere() {
@@ -18,13 +32,7 @@ export default function HeroAtmosphere() {
       const lowPower = (typeof navigator.deviceMemory === 'number' && navigator.deviceMemory <= 2)
         || (typeof navigator.hardwareConcurrency === 'number' && navigator.hardwareConcurrency <= 2)
         || navigator.connection?.saveData === true;
-      const webgl = (() => {
-        try {
-          const canvas = document.createElement('canvas');
-          return Boolean(canvas.getContext('webgl2') || canvas.getContext('webgl'));
-        } catch { return false; }
-      })();
-      setAllowed(!motion.matches && fine.matches && window.innerWidth > 640 && !lowPower && webgl);
+      setAllowed(!motion.matches && fine.matches && window.innerWidth > 640 && !lowPower && hasWebglSupport());
     };
     const onSettings = (event) => setSettings(event.detail || loadUXSettings());
     update();

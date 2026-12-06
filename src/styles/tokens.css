@@ -1,0 +1,74 @@
+/* ============================================================================
+   DESIGN TOKENS — Canonical Z-Index, Spacing, Radii, Containers & Buttons
+   Single source of truth imported before component stylesheets.
+   ============================================================================ */
+:root {
+  /* Layering scale (single canonical order — no arbitrary 9999/12000 numbers) */
+  --z-bg: -1;
+  --z-base: 0;
+  --z-elevated: 10;
+  --z-sticky: 25;
+  --z-glow: 35;
+  --z-dropdown: 60;
+  --z-header: 80;
+  --z-fab: 88;
+  --z-backdrop: 90;
+  --z-drawer: 95;
+  --z-overlay: 120;
+  --z-popover: 200;
+  --z-menu: 300;
+  --z-spotlight: 450;
+  --z-modal: 600;
+  --z-lightbox: 800;
+  --z-palette: 900;
+  --z-privacy: 950;
+  --z-toast: 1000;
+  --z-tooltip: 1200;
+
+  /* Spacing rhythm */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+
+  /* Canonical radii (Theme Studio synchronizes custom.radius here) */
+  --ui-radius: 14px;
+  --radius-xs: 6px;
+  --radius-sm: 10px;
+  --radius: 14px;
+  --radius-md: 16px;
+  --radius-lg: 20px;
+  --radius-xl: 24px;
+  --radius-pill: 999px;
+
+  /* Standardized control & button sizing */
+  --btn-h-sm: 34px;
+  --btn-h-md: 42px;
+  --btn-h-lg: 48px;
+
+  /* Responsive container & 2K card width scales */
+  --container-max: 1580px;
+  --container-wide: 1720px;
+  --container-detail: 1280px;
+  --card-min-unit: 345px;
+  --card-min-entity: 288px;
+
+  /* Typography */
+  --font: 'Montserrat', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-retro: 'Press Start 2P', 'Courier New', monospace;
+}
+
+@media (min-width: 2100px) {
+  :root {
+    --container-max: 1740px;
+    --container-wide: 1920px;
+    --container-detail: 1400px;
+    --card-min-unit: 368px;
+    --card-min-entity: 310px;
+  }
+}

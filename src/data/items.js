@@ -1,4 +1,4 @@
-import { ITEM_CONSUMABLES, ITEM_MATERIALS, ITEM_CURRENCIES, ITEM_CRATES } from './taxonomy';
+import { ITEM_CONSUMABLES, ITEM_ARTIFACTS, ITEM_GAMEPASSES, ITEM_MATERIALS, ITEM_CURRENCIES, ITEM_CRATES } from './taxonomy';
 import { buildStub, mergeOverrides } from './placeholders';
 import { slugify } from '../utils/slug';
 
@@ -20,13 +20,21 @@ function buildGroup(names, group) {
   return mergeOverrides(stubs, ITEM_OVERRIDES);
 }
 
-export const CONSUMABLES = buildGroup(ITEM_CONSUMABLES, 'Consumables');
+const LEGACY_ARTIFACT_NAMES = new Set(ITEM_ARTIFACTS.map((name) => name.toLowerCase()));
+export const CONSUMABLES = buildGroup(
+  ITEM_CONSUMABLES.filter((name) => !LEGACY_ARTIFACT_NAMES.has(name.toLowerCase())),
+  'Consumables',
+);
+export const ARTIFACTS = buildGroup(ITEM_ARTIFACTS, 'Artifacts');
+export const GAMEPASSES = buildGroup(ITEM_GAMEPASSES, 'Gamepass');
 export const MATERIALS = buildGroup(ITEM_MATERIALS, 'Materials');
 export const CURRENCIES = buildGroup(ITEM_CURRENCIES, 'Currencies');
 export const CRATES = buildGroup(ITEM_CRATES, 'Crates');
 
 export const ITEM_GROUPS = {
   Consumables: CONSUMABLES,
+  Artifacts: ARTIFACTS,
+  Gamepass: GAMEPASSES,
   Materials: MATERIALS,
   Currencies: CURRENCIES,
   Crates: CRATES,

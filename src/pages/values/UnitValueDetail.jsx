@@ -8,12 +8,14 @@ import { useData } from '../../context/DataContext';
 import {
   getRarityGlow,
   isShinyRarity,
+  UNIT_RARITIES,
   DEMAND_COLORS,
   DEMAND_PERCENT,
   SCARCITY_COLORS,
   SCARCITY_PERCENT,
 } from '../../data/taxonomy';
 import PageShell from '../../components/PageShell';
+import SectionSubnav from '../../components/SectionSubnav';
 import { VALUES_NAV } from '../../config/navigation';
 import PageIntro from '../../components/PageIntro';
 import UnitIcon from '../../components/UnitIcon';
@@ -79,6 +81,7 @@ export default function UnitValueDetail() {
 
   return (
     <PageShell sidebarTitle="VALUES" navTree={VALUES_NAV}>
+      <SectionSubnav mode="values" activeRarity={unit.rarity} rarities={UNIT_RARITIES} />
       <p className="crumb">
         <Link to="/values/units">Units</Link> / <Link to={`/values/units/${encodeURIComponent(unit.rarity)}`}>{unit.rarity}</Link> / {unit.name}
       </p>

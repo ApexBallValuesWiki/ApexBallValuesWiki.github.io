@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { useParams, Navigate, Link } from 'react-router-dom';
 import PageShell from '../../components/PageShell';
 import EntityGrid from '../../components/EntityGrid';
+import SectionSubnav from '../../components/SectionSubnav';
 import ThemeCutout, { getCutoutForRarity } from '../../components/ThemeCutout';
 import { WIKI_NAV } from '../../config/navigation';
 import { ALL_UNITS } from '../../data/units';
@@ -11,6 +12,7 @@ import { decodeRouteParam, encodeRouteParam } from '../../utils/routeParams';
 import { withUnitDisplayName } from '../../utils/unitNames';
 import { liveRarities } from '../../utils/rarityBrowse';
 import '../values/ValueUnitsList.css';
+import KineticText from '../../components/KineticText';
 
 export default function UnitsList() {
   const params = useParams();
@@ -55,10 +57,16 @@ export default function UnitsList() {
           className="rarity-list-cutout"
         />
         <div className="rarity-list-title-group">
-          <p className="crumb">WIKI / Units / {rarity}</p>
+          <p className="crumb">
+            <Link to="/wiki">WIKI</Link>
+            <span aria-hidden="true">/</span>
+            <Link to="/wiki/units/search">Units</Link>
+            <span aria-hidden="true">/</span>
+            <span>{rarity}</span>
+          </p>
           <div className="rarity-list-title-row">
             <span className="rarity-list-dot" aria-hidden="true" />
-            <h1>{rarity}</h1>
+            <KineticText as="h1" text={rarity} />
           </div>
           <p className="rarity-list-sub">{units.length} units</p>
         </div>
@@ -71,14 +79,18 @@ export default function UnitsList() {
               {isShiny ? `Base ${counterpartRarity}` : `✨ ${counterpartRarity}`}
             </Link>
           )}
-          <Link to="/wiki/units/search" className="rarity-list-btn">
-            Search WIKI
-          </Link>
           <Link to={`/values/units/${encodedRarity}`} className="rarity-list-btn primary">
             {rarity} Values →
           </Link>
         </div>
       </div>
+
+      <SectionSubnav
+        mode="wiki"
+        activeSection="units"
+        activeRarity={rarity}
+        rarities={validRarities}
+      />
 
       <EntityGrid
         key={`wiki-${rarity}`}
@@ -86,6 +98,7 @@ export default function UnitsList() {
         linkBase={`/wiki/units/${encodedRarity}`}
         emptyLabel={`No ${rarity} units added yet.`}
         rarityAccent
+        originDividers
       />
     </PageShell>
   );

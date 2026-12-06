@@ -17,6 +17,7 @@ import { slugify } from '../../utils/slug';
 import { APEX_KV_URL, requestAdminSession, getAdminHeaders, pushKvEntry, deleteKvEntry, fetchChangeLog, logoutEverywhere, addDeletedUnit, restoreDeletedUnit, fetchUnitHistory, fetchMaintenanceStatus, setMaintenance } from '../../utils/apexClient';
 import { saveAdminCredentials, getAdminCredentials, getAdminEmail, clearAdminCredentials } from '../../utils/adminSession';
 import AnnouncementStudio from '../../components/admin/AnnouncementStudio';
+import DiscordBotStudio from '../../components/admin/DiscordBotStudio';
 import AdminDashboard from '../../components/admin/AdminDashboard';
 import AdminCommandHeader from '../../components/admin/AdminCommandHeader';
 import AdminMaterialsSection from '../../components/admin/AdminMaterialsSection';
@@ -120,6 +121,7 @@ const SIDEBAR_ITEMS = [
   { id: 'materials', icon: '🧪', label: 'Materials' },
   { id: 'bugs', icon: '🐛', label: 'Bug Reports' },
   { id: 'announcements', icon: '📢', label: 'Announcements' },
+  { id: 'discord-bot', icon: '🤖', label: 'Discord Bot' },
   { id: 'logs', icon: '📈', label: 'Logs & Info' },
 ];
 
@@ -1914,6 +1916,7 @@ export default function AdminHome() {
           {SIDEBAR_ITEMS.map(item => {
             if (item.id === 'bugs' && role !== 'owner' && role !== 'admin') return null;
             if (item.id === 'announcements' && role !== 'owner' && role !== 'admin') return null;
+            if (item.id === 'discord-bot' && role !== 'owner' && role !== 'admin') return null;
             if (item.id === 'create' && !wikiAllowed) return null;
             return (
               <button key={item.id} className={`admin-sidebar-item ${activeView === item.id ? 'active' : ''}`} onClick={() => { setActiveView(item.id); if (['values','wiki','maps','crates'].includes(item.id)) setActiveTool(item.id); }}>
@@ -2129,6 +2132,11 @@ export default function AdminHome() {
           {/* Announcements Studio (owner only) */}
           {activeView === 'announcements' && (role === 'owner' || role === 'admin') && (
             <AnnouncementStudio onStatus={setMessage} />
+          )}
+
+          {/* Discord Gateway Bot Studio (owner/admin only) */}
+          {activeView === 'discord-bot' && (role === 'owner' || role === 'admin') && (
+            <DiscordBotStudio onStatus={setMessage} />
           )}
 
           {/* Logs & Info */}

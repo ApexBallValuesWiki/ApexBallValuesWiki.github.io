@@ -9,7 +9,7 @@
   gap: 20px;
   padding: 26px 30px;
   margin-bottom: 26px;
-  border-radius: 22px;
+  border-radius: var(--radius-lg, 22px);
   border: 1px solid rgba(255, 255, 255, 0.11);
   background:
     radial-gradient(65% 95% at 88% 50%, color-mix(in srgb, var(--rarity-accent) 16%, transparent), transparent 72%),
@@ -40,6 +40,10 @@
 
 .rarity-list-title-group .crumb {
   margin: 0;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
   font-size: 0.72rem;
   font-weight: 700;
   color: var(--text-faint);
@@ -122,11 +126,11 @@
   filter: brightness(1.08);
 }
 
-/* Expanded Unit Value Grid */
+/* Expanded Unit Value Grid — generous card width across 2K + max text scaling */
 .uv-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(268px, 1fr));
-  gap: 16px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--card-min-unit, 345px)), 1fr));
+  gap: var(--space-5, 20px);
 }
 
 @media (max-width: 680px) {

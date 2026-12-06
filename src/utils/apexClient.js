@@ -276,3 +276,66 @@ export async function restoreOverridesBackup() {
   if (!response || !response.ok) return null;
   try { return await response.json(); } catch { return null; }
 }
+
+/** Read the Discord Gateway bot configuration (owner/admin only). */
+export async function fetchDiscordBotConfig() {
+  const response = await fetch(`${APEX_KV_URL}/discord-bot/config`, {
+    headers: getAdminHeaders(),
+    cache: 'no-store',
+  }).catch(() => null);
+  const data = response ? await response.json().catch(() => ({})) : {};
+  return {
+    ok: Boolean(response && response.ok),
+    status: response ? response.status : 0,
+    config: data.config || null,
+    updatedAt: data.updatedAt || null,
+    updatedByName: data.updatedByName || null,
+    botSecretConfigured: Boolean(data.botSecretConfigured),
+    error: data.error,
+  };
+}
+
+/** Save bot configuration through the authenticated Worker endpoint. */
+export async function saveDiscordBotConfig(config) {
+  const response = await fetch(`${APEX_KV_URL}/discord-bot/config`, {
+    method: 'POST',
+    headers: getAdminHeaders(),
+    body: JSON.stringify({ config }),
+  }).catch(() => null);
+  const data = response ? await response.json().catch(() => ({})) : {};
+  return {
+    ok: Boolean(response && response.ok),
+    status: response ? response.status : 0,
+    config: data.config || null,
+    updatedAt: data.updatedAt || null,
+    error: data.error,
+  };
+}
+
+/** Read Gateway bot connection state, synced server lists, and activity logs. */
+export async function fetchDiscordBotState() {
+  const response = await fetch(`${APEX_KV_URL}/discord-bot/state`, {
+    headers: getAdminHeaders(),
+    cache: 'no-store',
+  }).catch(() => null);
+  const data = response ? await response.json().catch(() => ({})) : {};
+  return {
+    ok: Boolean(response && response.ok),
+    status: response ? response.status : 0,
+    online: Boolean(data.online),
+    state: data.state || null,
+    logs: Array.isArray(data.logs) ? data.logs : [],
+    botSecretConfigured: Boolean(data.botSecretConfigured),
+    error: data.error,
+  };
+}
+
+/** Clear the stored Discord bot activity log (owner/admin only). */
+export async function clearDiscordBotLogs() {
+  const response = await fetch(`${APEX_KV_URL}/discord-bot/logs`, {
+    method: 'DELETE',
+    headers: getAdminHeaders(),
+  }).catch(() => null);
+  const data = response ? await response.json().catch(() => ({})) : {};
+  return { ok: Boolean(response && response.ok), status: response ? response.status : 0, error: data.error };
+}

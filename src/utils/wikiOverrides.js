@@ -8,10 +8,15 @@ function cleanEmpty(value) {
 export function rowToWikiOverride(row, slug) {
   const targetRow = row || (slug ? staticOverridesJson?.wikiOverrides?.[slug] : null);
   if (!targetRow) return null;
+  const primaryImage = cleanEmpty(targetRow.image_url) ?? cleanEmpty(targetRow.imageUrl);
+  const altImage = cleanEmpty(targetRow.imageUrl) && cleanEmpty(targetRow.imageUrl) !== primaryImage
+    ? cleanEmpty(targetRow.imageUrl)
+    : undefined;
   return {
     name: cleanEmpty(targetRow.name),
     rarity: cleanEmpty(targetRow.rarity),
-    imageUrl: cleanEmpty(targetRow.image_url),
+    imageUrl: primaryImage,
+    fallbackImageUrl: altImage,
     description: cleanEmpty(targetRow.description),
     type: cleanEmpty(targetRow.type),
     rawType: cleanEmpty(targetRow.raw_type),
@@ -34,8 +39,15 @@ export function rowToWikiOverride(row, slug) {
 
 export function mergeWikiOverride(unit, override) {
   if (!unit || !override) return unit;
+  const isShiny = Boolean(unit.shiny || String(unit.slug || '').startsWith('shiny-'));
   const cleanOverride = Object.fromEntries(
-    Object.entries(override).filter(([, value]) => value !== undefined)
+    Object.entries(override).filter(([key, value]) => {
+      if (value === undefined) return false;
+      if (isShiny && (key === 'imageUrl' || key === 'image_url' || key === 'fallbackImageUrl' || key === 'image') && override.__fromBaseSlug) {
+        return false;
+      }
+      return true;
+    })
   );
   // Keep `categories` in sync with an overridden `category` so every consumer
   // (tag badges, unobtainable checks, filters) sees the admin's edit.

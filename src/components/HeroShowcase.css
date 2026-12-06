@@ -1,38 +1,80 @@
-/* The hero uses only the supplied transparent artwork; unit database art is untouched. */
+/* Full-bleed resolution-adaptive hero — transparent stage over the theme
+   backdrop with a localized contrast halo strictly around the hero lockup */
 .apex-hero {
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  min-height: clamp(620px, calc(100svh - 58px), 900px);
+  width: 100%;
+  min-height: 100vh;
+  min-height: 100dvh;
   color: var(--text);
-  background: var(--bg);
+  background: transparent;
+  z-index: 0;
 }
+
+.apex-hero::before {
+  content: '';
+  position: absolute;
+  z-index: -2;
+  top: 50%;
+  left: 50%;
+  width: min(86vw, 94dvh);
+  height: min(74vw, 80dvh);
+  transform: translate(-50%, -52%);
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(
+    closest-side,
+    rgba(0, 0, 0, 0.8) 0%,
+    rgba(0, 0, 0, 0.56) 44%,
+    color-mix(in srgb, var(--accent) calc(var(--hero-tint, 24%) * 0.14), rgba(0, 0, 0, 0.2)) 66%,
+    transparent 100%
+  );
+}
+
+html[data-theme-polarity="light"] .apex-hero::before,
+html[data-apex-theme="daylight"] .apex-hero::before,
+html[data-apex-theme="paper-editorial"] .apex-hero::before {
+  background: radial-gradient(
+    closest-side,
+    color-mix(in srgb, var(--bg, #f2f5fa) 66%, transparent) 0%,
+    color-mix(in srgb, var(--accent, #2563eb) 10%, color-mix(in srgb, var(--bg, #f2f5fa) 24%, transparent)) 58%,
+    transparent 100%
+  );
+}
+
 .hero-atmosphere {
   position: absolute;
   inset: 0;
   z-index: -2;
   pointer-events: none;
-  background:
-    radial-gradient(ellipse 44% 50% at 50% 50%, color-mix(in srgb, var(--accent) calc(var(--hero-tint, 24%) * 1.35), var(--bg-elevated)), transparent 86%),
-    radial-gradient(circle at 19% 32%, color-mix(in srgb, var(--text) 36%, transparent) 0 1px, transparent 1.5px),
-    radial-gradient(circle at 78% 17%, color-mix(in srgb, var(--text) 24%, transparent) 0 1px, transparent 1.5px),
-    radial-gradient(circle at 89% 62%, color-mix(in srgb, var(--text) 30%, transparent) 0 1px, transparent 1.5px);
+  background: transparent;
 }
-.hero-atmosphere-canvas, .hero-atmosphere-canvas canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.hero-atmosphere-canvas,
+.hero-atmosphere-canvas canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
 .apex-hero-display {
   position: absolute;
   z-index: -1;
-  top: 21%;
+  top: 50%;
   left: 50%;
   margin: 0;
-  transform: translateX(-50%);
+  transform: translate(-50%, -62%);
   color: var(--text);
-  font-size: clamp(9rem, 25vw, 31rem);
+  font-size: clamp(5rem, min(23vw, 46dvh), 46rem);
   font-weight: 800;
   letter-spacing: -.075em;
   line-height: .8;
   white-space: nowrap;
+  user-select: none;
 }
+
 .apex-sr-only {
   position: absolute;
   width: 1px;
@@ -44,9 +86,10 @@
   white-space: nowrap;
   border: 0;
 }
+
 .apex-hero-visual {
   position: absolute;
-  inset: 9% 10% 9%;
+  inset: 6% 6% 6%;
   z-index: 0;
   display: flex;
   align-items: center;
@@ -54,50 +97,62 @@
   margin: 0;
   pointer-events: none;
 }
+
 .apex-hero-art {
   position: relative;
   isolation: isolate;
-  width: min(640px, 56vw, 67svh);
+  width: min(68vw, 78dvh);
   max-width: 100%;
   aspect-ratio: 1;
 }
+
 .apex-hero-art-layer {
   position: absolute;
   inset: 0;
   isolation: isolate;
   opacity: 1;
   transform: translate3d(0, 0, 0);
-  /* The same curve and distance on desktop and mobile. Rapid requests are
-     queued until the current opacity/transform dissolve has completed. */
-  transition: opacity 760ms cubic-bezier(.2,.7,.2,1), transform 760ms cubic-bezier(.2,.7,.2,1);
+  transition:
+    opacity calc(1200ms / var(--theme-speed, 1)) cubic-bezier(.45, 0, .2, 1),
+    transform calc(1200ms / var(--theme-speed, 1)) cubic-bezier(.45, 0, .2, 1);
+  will-change: opacity, transform;
 }
 .apex-hero-art-layer.is-initial .apex-hero-portrait,
 .apex-hero-art-layer.is-initial .apex-hero-art-missing { animation: apex-product-in 760ms cubic-bezier(.2,.7,.2,1) both; }
-.apex-hero-art-layer.is-leaving { opacity: 0; transform: translate3d(0, -4px, 0); }
+.apex-hero-art-layer.is-entering { opacity: 0; transform: scale(1.035); }
+.apex-hero-art-layer.is-leaving { opacity: 0; transform: scale(.965); }
 .apex-hero-art-layer.is-pending { opacity: 0; visibility: hidden; transform: translate3d(0, 8px, 0); transition: none; }
+
 .apex-hero-portrait { position: absolute; inset: 0; }
 .apex-hero-portrait picture { display: block; width: 100%; height: 100%; }
-/* This supplied file has extra transparent canvas; scale the portrait and its
-   theme tint together without cropping or modifying the source image. */
 .apex-hero-art-layer[data-artwork="party-man"] .apex-hero-portrait { transform: translate(-10%, 6%) scale(1.5); }
+
 .apex-hero-unit {
   display: block;
   width: 100%;
   height: 100%;
   object-fit: contain;
   object-position: center;
-  /* Stronger, higher-contrast base treatment before the accent tint lands. */
-  filter: grayscale(1) contrast(1.55) brightness(0.9);
+  filter: grayscale(1) contrast(1.55) brightness(0.9) drop-shadow(0 0 24px color-mix(in srgb, var(--accent, #fff) 24%, transparent));
 }
-/* The desktop WebP copies are baked greyscale too, but the filter stays on
-   EVERY state: colour must never be laid over the original hue. This is the
-   rotating landing-page artwork, not the unit icons on WIKI / Values cards. */
 .apex-hero-portrait.is-prepared .apex-hero-unit {
-  filter: grayscale(1) contrast(1.32) brightness(0.94);
+  filter: grayscale(1) contrast(1.32) brightness(0.94) drop-shadow(0 0 24px color-mix(in srgb, var(--accent, #fff) 24%, transparent));
 }
-/* Second pass over the alpha mask: an overlay gradient adds depth and punch.
-   Both layers stay inside the portrait, so there is no full-screen blend cost
-   on mobile Firefox. */
+.apex-hero-art-layer[data-artwork="shadow-prince"] .apex-hero-unit {
+  filter: grayscale(1) contrast(1.58) brightness(1.02) drop-shadow(0 0 22px rgba(255, 255, 255, 0.24));
+}
+.apex-hero-art-layer[data-artwork="shadow-prince"] .apex-hero-portrait.is-prepared .apex-hero-unit {
+  filter: grayscale(1) contrast(1.38) brightness(0.95) drop-shadow(0 0 22px rgba(255, 255, 255, 0.24));
+}
+.apex-hero-art-layer[data-artwork="zeus-ball"] .apex-hero-unit {
+  filter: grayscale(1) contrast(1.65) brightness(0.76) drop-shadow(0 0 24px color-mix(in srgb, var(--accent, #fff) 24%, transparent));
+}
+.apex-hero-art-layer[data-artwork="zeus-ball"] .apex-hero-portrait.is-prepared .apex-hero-unit {
+  filter: grayscale(1) contrast(1.24) brightness(0.86) drop-shadow(0 0 24px color-mix(in srgb, var(--accent, #fff) 24%, transparent));
+}
+.apex-hero-art-layer[data-artwork="zeus-ball"] .apex-hero-unit-contrast {
+  opacity: 0.24;
+}
 .apex-hero-unit-contrast {
   position: absolute;
   inset: 0;
@@ -122,101 +177,114 @@
   -webkit-mask: var(--hero-image) center / contain no-repeat;
   mask: var(--hero-image) center / contain no-repeat;
 }
+
 .apex-hero-art-missing {
   display: grid;
   place-items: center;
   width: 100%;
   height: 100%;
   color: color-mix(in srgb, var(--accent) 70%, var(--text));
-  background: radial-gradient(circle, color-mix(in srgb, var(--accent) 17%, var(--bg-elevated)), transparent 68%);
+  background: radial-gradient(circle, color-mix(in srgb, var(--accent) 17%, transparent), transparent 68%);
   font-size: clamp(8rem, 22vw, 19rem);
   font-weight: 800;
 }
 @keyframes apex-product-in { from { opacity: 0; transform: translate3d(0, 8px, 0); } to { opacity: 1; transform: translate3d(0, 0, 0); } }
-/* The alpha-masked accent is composited without a full-colour blend pass. */
-.apex-hero-actions, .apex-hero-controls { position: absolute; z-index: 2; bottom: 15%; display: flex; align-items: center; }
-.apex-hero-actions { left: clamp(26px, 4vw, 72px); gap: 10px; }
-.apex-hero-primary, .apex-hero-secondary {
+
+/* Mini Rewind / Pause / Skip controls — bottom-right
+   Resting opacity: 0.05 (95% transparent)
+   Hover / click opacity: 0.85 (15% transparent)
+   Returns slowly over 5s back to 0.05 (95% transparent) */
+.apex-hero-mini-controls {
+  position: absolute;
+  right: 18px;
+  bottom: calc(env(safe-area-inset-bottom) + 68px);
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 999px;
+  background: rgba(8, 10, 16, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  opacity: 0.05;
+  transition: opacity 5s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.apex-hero-mini-controls:hover,
+.apex-hero-mini-controls:has(:focus-visible),
+.apex-hero-mini-controls.is-engaged {
+  opacity: 0.85;
+  transition: opacity 220ms ease-out;
+}
+.apex-hero-mini-btn {
+  width: 26px;
+  height: 26px;
+  min-width: 26px;
+  min-height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text, #fff);
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 14px;
-  min-height: 44px;
-  padding: 0 18px;
-  border: 1px solid color-mix(in srgb, var(--text) 40%, transparent);
-  border-radius: 999px;
-  color: var(--text);
-  font-size: .76rem;
-  font-weight: 700;
-  text-decoration: none;
-}
-.apex-hero-secondary { border-color: transparent; color: var(--text-dim); }
-.apex-hero-primary:hover, .apex-hero-secondary:hover { border-color: var(--text); }
-.apex-hero-controls { right: clamp(26px, 4vw, 72px); gap: 6px; }
-.apex-hero-controls button {
-  width: 44px;
-  min-width: 44px;
-  min-height: 44px;
-  height: 44px;
-  padding: 0;
-  border-radius: 50%;
-  border-color: color-mix(in srgb, var(--text) 32%, transparent);
-  background: transparent;
-  color: var(--text);
+  cursor: pointer;
   box-shadow: none;
+  transition: background-color 180ms ease;
 }
-.apex-hero-controls button:hover { border-color: var(--text); box-shadow: none; }
-.apex-hero a:focus-visible, .apex-hero button:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+.apex-hero-mini-btn:hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+.apex-hero-mini-btn svg {
+  width: 12px;
+  height: 12px;
+  display: block;
+}
+.apex-hero-mini-btn:focus-visible {
+  outline: 2px solid var(--accent, #fff);
+  outline-offset: 2px;
+}
 
 @media (max-width: 1000px) {
-  .apex-hero-display { top: 24%; font-size: 26vw; }
-  .apex-hero-art { width: min(570px, 62vw, 66svh); }
+  .apex-hero-display { font-size: min(25vw, 44dvh); }
+  .apex-hero-art { width: min(68vw, 68dvh); }
 }
 @media (max-width: 760px) {
-  .apex-hero { min-height: calc(100svh - 58px); }
-  .apex-hero-display { top: 22%; font-size: 28vw; letter-spacing: -.07em; }
-  .apex-hero-visual { inset: 10% -2% 20%; }
-  .apex-hero-art { width: min(84vw, 54svh, 480px); }
-  .apex-hero-actions { left: 22px; bottom: clamp(95px, 13.5svh, 115px); gap: 2px; }
-  .apex-hero-primary, .apex-hero-secondary { padding-inline: 13px; gap: 7px; font-size: .72rem; }
-  .apex-hero-controls { right: 22px; bottom: clamp(95px, 13.5svh, 115px); gap: 1px; }
+  .apex-hero { min-height: 100vh; min-height: 100dvh; }
+  .apex-hero-display { font-size: 27vw; letter-spacing: -.07em; }
+  .apex-hero-visual { inset: 10% -2% 16%; }
+  .apex-hero-art { width: min(86vw, 56dvh); }
   .apex-hero-unit-tint { opacity: .62; }
   .apex-hero-unit-contrast { opacity: .4; }
-}
-@media (max-width: 360px) {
-  .apex-hero-actions { left: 14px; }
-  .apex-hero-controls { right: 14px; }
-  .apex-hero-primary, .apex-hero-secondary { padding-inline: 7px; gap: 4px; }
-  html[data-font-size="xlarge"] .apex-hero-actions,
-  html[data-font-size="large"] .apex-hero-actions { bottom: calc(clamp(95px, 13.5svh, 115px) + 50px); }
-  html[data-font-size="xlarge"] .apex-hero-visual,
-  html[data-font-size="large"] .apex-hero-visual { inset: 6% -2% 33%; }
-  html[data-font-size="xlarge"] .apex-hero-art,
-  html[data-font-size="large"] .apex-hero-art { width: min(78vw, 48svh, 440px); }
-}
-@media (prefers-reduced-motion: reduce) {html:not([data-motion="on"]) .apex-hero-art-layer { transition: none !important; }html:not([data-motion="on"]) .apex-hero-art-layer.is-initial > * { animation: none !important; } }
-
-html[data-reduced-motion="true"] .apex-hero-art-layer, html[data-anim-speed="none"] .apex-hero-art-layer { transition: none !important; }
-html[data-reduced-motion="true"] .apex-hero-art-layer.is-initial > *, html[data-anim-speed="none"] .apex-hero-art-layer.is-initial > * { animation: none !important; }
-
-
-/* New PC entrance: the hero's actions and controls settle in just after the
-   first portrait, with a short stagger. Purely decorative, no layout shift. */
-.apex-hero-actions,
-.apex-hero-controls {
-  animation: apex-hero-ui-in 760ms cubic-bezier(.2, .7, .2, 1) both;
-}
-.apex-hero-controls { animation-delay: 130ms; }
-
-@keyframes apex-hero-ui-in {
-  from { opacity: 0; transform: translate3d(0, 12px, 0); }
-  to { opacity: 1; transform: translate3d(0, 0, 0); }
+  .apex-hero-mini-controls {
+    right: 14px;
+    bottom: calc(env(safe-area-inset-bottom) + 76px);
+  }
 }
 
-html[data-anim-speed="none"] .apex-hero-actions,
-html[data-anim-speed="none"] .apex-hero-controls,
-html[data-reduced-motion="true"] .apex-hero-actions,
-html[data-reduced-motion="true"] .apex-hero-controls { animation: none !important; }
-@media (prefers-reduced-motion: reduce) {html:not([data-motion="on"]) .apex-hero-actions, html:not([data-motion="on"]) .apex-hero-controls { animation: none !important; }
+/* Kinetic typography — APEX rises letter by letter */
+.apex-hero-display .kt-letter {
+  display: inline-block;
+  opacity: 0;
+  transform: translateY(0.35em);
+  animation: kt-letter-rise 0.65s cubic-bezier(.16, 1, .3, 1) both;
+  animation-delay: calc(var(--kt-i) * 55ms + 40ms);
+}
+@keyframes kt-letter-rise {
+  0% { opacity: 0; transform: translate3d(0, 0.35em, 0); }
+  60% { opacity: 1; }
+  100% { opacity: 1; transform: translate3d(0, 0, 0); }
 }
 
+@media (prefers-reduced-motion: reduce) {
+  html:not([data-motion="on"]) .apex-hero-art-layer { transition: none !important; }
+  html:not([data-motion="on"]) .apex-hero-art-layer.is-initial > * { animation: none !important; }
+  html:not([data-motion="on"]) .apex-hero-display .kt-letter { animation: none; opacity: 1; transform: none; }
+}
+html[data-motion="off"] .apex-hero-display .kt-letter,
+html[data-reduced-motion="true"] .apex-hero-display .kt-letter,
+html[data-anim-speed="none"] .apex-hero-display .kt-letter { animation: none; opacity: 1; transform: none; }
+html[data-reduced-motion="true"] .apex-hero-art-layer,
+html[data-anim-speed="none"] .apex-hero-art-layer { transition: none !important; }
+html[data-reduced-motion="true"] .apex-hero-art-layer.is-initial > *,
+html[data-anim-speed="none"] .apex-hero-art-layer.is-initial > * { animation: none !important; }

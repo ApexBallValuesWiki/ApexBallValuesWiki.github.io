@@ -8,7 +8,7 @@
   min-height: 202px;
   margin-bottom: 28px;
   padding: 24px 28px;
-  border-radius: 22px;
+  border-radius: var(--radius-lg, 22px);
   border: 1px solid rgba(255, 255, 255, 0.1);
   background:
     radial-gradient(60% 95% at 88% 50%, color-mix(in srgb, var(--accent, #ffffff) 11%, transparent), transparent 72%),
@@ -39,7 +39,7 @@
   border-radius: 50%;
   border: 1px dashed color-mix(in srgb, var(--accent, #ffffff) 28%, transparent);
   transform: perspective(600px) rotateX(62deg) rotateZ(0deg);
-  animation: page-intro-ring-spin calc(24s / var(--theme-speed, 1)) linear infinite;
+  animation: none; /* ring kept static — spinning read as a glitch */
   pointer-events: none;
   z-index: 0;
 }
@@ -119,18 +119,18 @@
     display: flex;
     align-items: flex-start;
     flex-wrap: wrap;
-    gap: 14px;
-    min-height: 170px;
-    padding: 20px;
-    margin-bottom: 22px;
+    gap: 12px;
+    min-height: 150px;
+    padding: 18px;
+    margin-bottom: 20px;
   }
   .page-intro-cutout {
     position: absolute;
-    right: 4px;
-    top: 0;
-    width: 155px;
-    height: 155px;
-    opacity: 0.18;
+    right: -6px;
+    top: 4px;
+    width: 138px;
+    height: 138px;
+    opacity: 0.14;
   }
   .page-intro-3d-ring { right: -12px; opacity: .55; }
 }

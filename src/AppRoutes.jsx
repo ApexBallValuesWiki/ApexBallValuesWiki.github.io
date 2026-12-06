@@ -2,6 +2,7 @@ import { lazy, Suspense } from 'react';
 import { AnimatePresence } from 'framer-motion';
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import AnimatedPage from './components/AnimatedPage';
+import { WIKI_ITEM_SECTIONS } from './config/wikiSections';
 
 function lazyWithRetry(importFunc) {
   return lazy(() =>
@@ -31,6 +32,10 @@ const Ballonomics = lazyWithRetry(() => import('./pages/minigames/Ballonomics'))
 const Balling = lazyWithRetry(() => import('./pages/minigames/Balling'));
 const InviteClaim = lazyWithRetry(() => import('./pages/InviteClaim'));
 const Afford = lazyWithRetry(() => import('./pages/values/Afford'));
+const ValueItemSectionList = lazyWithRetry(() => import('./pages/values/ValueItemSectionList'));
+const UnitCompareV2 = lazyWithRetry(() => import('./pages/wiki/UnitCompareV2'));
+const WikiItemSectionList = lazyWithRetry(() => import('./pages/wiki/WikiItemSectionList'));
+const WikiItemSectionDetail = lazyWithRetry(() => import('./pages/wiki/WikiItemSectionDetail'));
 const AdminHome = lazyWithRetry(() => import('./pages/admin/AdminHome'));
 const NotFound = lazyWithRetry(() => import('./pages/NotFound'));
 const Credits = lazyWithRetry(() => import('./pages/Credits'));
@@ -46,7 +51,6 @@ const ThemeStudio = lazyWithRetry(() => import('./pages/ThemeStudio'));
 const WikiHome = lazyWithRetry(() => import('./pages/wiki/WikiHome'));
 const UnitsList = lazyWithRetry(() => import('./pages/wiki/UnitList'));
 const UnitDetail = lazyWithRetry(() => import('./pages/wiki/UnitDetail'));
-const UnitCompare = lazyWithRetry(() => import('./pages/wiki/UnitCompare'));
 const WikiUnitSearch = lazyWithRetry(() => import('./pages/wiki/UnitSearch'));
 const ItemsList = lazyWithRetry(() => import('./pages/wiki/ItemList'));
 const ItemDetail = lazyWithRetry(() => import('./pages/wiki/ItemDetail'));
@@ -65,7 +69,7 @@ function LoadingFallback() {
   return (
     <main className="page-shell" aria-live="polite" aria-busy="true">
       <div className="card" style={{ padding: '1.25rem', textAlign: 'center' }}>
-        Loading Testing…
+        Loading…
       </div>
     </main>
   );
@@ -113,22 +117,36 @@ export default function AppRoutes() {
       <Route path="/bug-report" element={page(<BugReport />)} />
 
       <Route path="/wiki" element={page(<WikiHome />)} />
-      <Route path="/wiki/compare" element={page(<UnitCompare />)} />
+      <Route path="/wiki/compare" element={page(<UnitCompareV2 />)} />
       <Route path="/wiki/units" element={<Navigate to="/wiki/units/Normie" replace />} />
       <Route path="/wiki/units/search" element={page(<WikiUnitSearch />)} />
       <Route path="/wiki/units/:rarity" element={page(<UnitsList />)} />
       <Route path="/wiki/units/:rarity/:slug" element={page(<UnitDetail />, 'detail')} />
 
-      <Route path="/wiki/items" element={<Navigate to="/wiki/items/Consumables" replace />} />
+      <Route path="/wiki/items" element={<Navigate to="/wiki/artifacts" replace />} />
       <Route path="/wiki/items/:group" element={page(<ItemsList />)} />
       <Route path="/wiki/items/:group/:slug" element={page(<ItemDetail />, 'detail')} />
 
+      {WIKI_ITEM_SECTIONS.map((section) => (
+        <Route
+          key={`wiki-section-${section.path}`}
+          path={`/wiki/${section.path}`}
+          element={page(<WikiItemSectionList sectionPath={section.path} />)}
+        />
+      ))}
+      {WIKI_ITEM_SECTIONS.map((section) => (
+        <Route
+          key={`wiki-section-detail-${section.path}`}
+          path={`/wiki/${section.path}/:slug`}
+          element={page(<WikiItemSectionDetail sectionPath={section.path} />, 'detail')}
+        />
+      ))}
+
       <Route path="/wiki/reforges" element={page(<ReforgesList />)} />
 
-      {/* Hidden pages (Maps, Crates, Skins, Traits) redirect cleanly to /wiki */}
+      {/* Sections that remain intentionally hidden retain their old redirects. */}
       <Route path="/wiki/maps" element={<Navigate to="/wiki" replace />} />
       <Route path="/wiki/maps/:slug" element={<Navigate to="/wiki" replace />} />
-      <Route path="/wiki/crates" element={<Navigate to="/wiki" replace />} />
       <Route path="/wiki/traits" element={<Navigate to="/wiki" replace />} />
       <Route path="/wiki/traits/:slug" element={<Navigate to="/wiki" replace />} />
       <Route path="/wiki/skins" element={<Navigate to="/wiki" replace />} />
@@ -146,7 +164,15 @@ export default function AppRoutes() {
       <Route path="/values/units/search" element={page(<ValuesUnitSearch />)} />
       <Route path="/values/units/:rarity" element={page(<ValueUnitsList />)} />
       <Route path="/values/units/:rarity/:slug" element={page(<ValueUnitDetail />, 'detail')} />
-      <Route path="/values/crates" element={<Navigate to="/wiki" replace />} />
+      {['artifacts', 'gamepasses', 'crates'].map((section) => (
+        <Route
+          key={`value-section-${section}`}
+          path={`/values/${section}`}
+          element={page(<ValueItemSectionList sectionPath={section} />)}
+        />
+      ))}
+      <Route path="/values/items" element={<Navigate to="/values/artifacts" replace />} />
+      <Route path="/values/items/*" element={<Navigate to="/values/artifacts" replace />} />
       <Route path="/values/calculator" element={page(<TradeCalculator />)} />
 
       <Route path="*" element={page(<NotFound />)} />

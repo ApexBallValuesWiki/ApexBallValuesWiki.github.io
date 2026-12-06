@@ -1,0 +1,150 @@
+/* ValuePillow.css — ONE panel for every trade number (reverted preferred
+ * vertical-row design with overlap & word-wrap fixes retained).
+ */
+
+.uv-stat-rows.uv-pillow {
+  display: flex;
+  flex-direction: column;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.032), rgba(255, 255, 255, 0.015));
+  border: 1px solid rgba(255, 255, 255, 0.085);
+  border-radius: var(--radius, 12px);
+  padding: 4px 13px;
+  box-sizing: border-box;
+  width: 100%;
+  font-family: var(--font);
+}
+
+/* Grid prevents label/value overlap: label claims needed room while value wraps cleanly. */
+.uv-stat-row {
+  display: grid;
+  grid-template-columns: minmax(0, auto) minmax(0, 1fr);
+  align-items: center;
+  column-gap: 12px;
+  padding: 8px 0;
+  min-height: 32px;
+}
+
+.uv-stat-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-family: var(--font);
+  font-size: 0.69rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+
+.uv-label-value    { color: var(--c-info); }
+.uv-label-gems     { color: var(--c-purple); }
+.uv-label-coins    { color: var(--c-warning); }
+.uv-label-demand   { color: #4ade80; }
+.uv-label-scarcity { color: #fb923c; }
+.uv-label-status   { color: #e5e7eb; }
+.uv-label-overpays { color: #34d399; }
+.uv-label-underpays{ color: #fb7185; }
+
+.uv-trade-value {
+  justify-self: end;
+  min-width: 0;
+  font-family: var(--font);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  text-align: right;
+  white-space: normal;
+  overflow-wrap: normal;
+  word-break: normal;
+  line-height: 1.2;
+}
+
+.uv-stat-amount {
+  justify-self: end;
+  min-width: 0;
+  font-weight: 800;
+  font-size: 0.94rem;
+  color: var(--text);
+  font-family: var(--font);
+  white-space: nowrap;
+  letter-spacing: -0.02em;
+}
+
+.uv-row-divider {
+  height: 1px;
+  flex: 0 0 1px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.11) 10%,
+    rgba(255, 255, 255, 0.11) 90%,
+    transparent 100%
+  );
+}
+
+/* ---- Demand / Scarcity / Status ----------------------------------------- */
+.uv-signal-value {
+  justify-self: end;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.uv-signal-bar {
+  flex: 0 0 36px;
+  min-width: 16px;
+  width: 36px;
+  height: 4.5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.09);
+  overflow: hidden;
+}
+
+.uv-signal-fill {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 999px;
+  transform-origin: left center;
+  transition: transform 420ms var(--ease-out);
+}
+
+.uv-signal-value strong {
+  min-width: 0;
+  font-family: var(--font);
+  font-size: 0.67rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  line-height: 1.22;
+  text-align: right;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.uv-status-value {
+  gap: 6px;
+}
+
+@media (max-width: 520px) {
+  .uv-stat-rows.uv-pillow { padding: 4px 11px; }
+  .uv-stat-row { column-gap: 8px; }
+  .uv-signal-bar { flex: 0 0 24px; width: 24px; }
+  .uv-signal-value strong { font-size: 0.63rem; }
+}
+
+@container (max-width: 240px) {
+  .uv-signal-bar { display: none; }
+}
+
+html[data-reduced-motion="true"] .uv-signal-fill,
+html[data-anim-speed="none"] .uv-signal-fill {
+  transition: none;
+}

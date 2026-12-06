@@ -5,7 +5,16 @@ import './Sidebar.css';
 
 function getActiveSections(tree = [], pathname = '') {
   const safeTree = Array.isArray(tree) ? tree : [];
-  return Object.fromEntries(safeTree.filter((section) => section && pathname.startsWith(section.base)).map((section) => [section.label, true]));
+  return Object.fromEntries(
+    safeTree
+      .filter((section) => (
+        section && (
+          pathname.startsWith(section.base)
+          || (Array.isArray(section.children) && section.children.some((c) => c?.path && pathname.startsWith(c.path)))
+        )
+      ))
+      .map((section) => [section.label, true])
+  );
 }
 
 export default function Sidebar({ title, tree = [] }) {

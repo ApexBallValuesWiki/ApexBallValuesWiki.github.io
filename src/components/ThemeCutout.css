@@ -12,14 +12,13 @@
   user-select: none;
   pointer-events: none;
   isolation: isolate;
-  filter:
-    drop-shadow(0 24px 40px rgba(0, 0, 0, 0.88))
-    drop-shadow(0 0 32px color-mix(in srgb, var(--cutout-tint) 24%, transparent));
-  transition: transform 360ms var(--ease-out), filter 360ms var(--ease-out);
+  filter: drop-shadow(0 16px 26px rgba(0, 0, 0, 0.72));
+  transition: transform 360ms var(--ease-out);
 }
 
 .theme-cutout.is-floating {
-  animation: apex-cutout-float calc(5.2s / var(--theme-speed, 1)) ease-in-out infinite alternate;
+  /* Keep static unless hovered/revealed to avoid continuous per-frame mask + blend re-compositing across grids */
+  animation: none;
 }
 
 @keyframes apex-cutout-float {
@@ -32,7 +31,7 @@
   height: 100%;
   object-fit: contain;
   display: block;
-  filter: grayscale(1) contrast(1.22) brightness(1.16);
+  filter: grayscale(1) contrast(1.22) brightness(calc(1.16 * var(--cutout-brightness, 1)));
 }
 
 /* Alpha-masked colour pass: tints only the opaque pixels and keeps luminance
@@ -46,7 +45,7 @@
   pointer-events: none;
   background: var(--cutout-tint);
   mix-blend-mode: color;
-  opacity: 0.96;
+  opacity: var(--cutout-tint-strength, 0.96);
   -webkit-mask-image: var(--cutout-mask);
   mask-image: var(--cutout-mask);
   -webkit-mask-size: contain;

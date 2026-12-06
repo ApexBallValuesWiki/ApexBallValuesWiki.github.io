@@ -1,30 +1,73 @@
 import { memo, useEffect, useMemo, useState } from 'react';
-import { getUnitIcon } from '../data/unitIcons';
+import { getPublicUnitIcon, getUnitIcon } from '../data/unitIcons';
 import { getCachedWikiImage, onWikiImageCacheChange } from '../utils/wikiImageCache';
 import { useData } from '../context/DataContext';
 import './UnitIcon.css';
-import { resolveImageUrl } from '../utils/localAssets';
+import { collectImageCandidates } from '../utils/localAssets';
+
+const FAILED_IMAGE_URLS = new Set();
+
+function rememberFailedImageUrl(url) {
+  if (!url || typeof url !== 'string') return;
+  // Only suppress remote HTTP(S) URLs for the session; never poison inline
+  // data URIs or local asset paths across route switches.
+  if (!/^https?:\/\//i.test(url)) return;
+  if (FAILED_IMAGE_URLS.size > 500) FAILED_IMAGE_URLS.clear();
+  FAILED_IMAGE_URLS.add(url);
+}
+
+function firstUnfailedIndex(candidates) {
+  const idx = candidates.findIndex((url) => !FAILED_IMAGE_URLS.has(url));
+  return idx >= 0 ? idx : candidates.length;
+}
 
 function UnitIcon({ slug, name, glowColor, shiny = false, size = 64, imageUrl = null }) {
   const { getWikiOverride } = useData();
-  const [cachedImageUrl, setCachedImageUrl] = useState(() => getCachedWikiImage(slug));
+  const isShinyVariant = Boolean(shiny || String(slug || '').startsWith('shiny-'));
+  const resolvedSlug = isShinyVariant && slug && !String(slug).startsWith('shiny-')
+    ? `shiny-${slug}`
+    : slug;
+  const [cachedImageUrl, setCachedImageUrl] = useState(() => getCachedWikiImage(resolvedSlug));
 
   useEffect(() => {
-    setCachedImageUrl(getCachedWikiImage(slug));
+    setCachedImageUrl(getCachedWikiImage(resolvedSlug));
     return onWikiImageCacheChange((event) => {
-      if (event.detail?.slug === slug) setCachedImageUrl(event.detail.imageUrl || null);
+      if (event.detail?.slug === resolvedSlug) setCachedImageUrl(event.detail.imageUrl || null);
     });
-  }, [slug]);
+  }, [resolvedSlug]);
 
-  const liveImageUrl = useMemo(() => {
-    const override = getWikiOverride?.(slug);
-    return override?.imageUrl || null;
-  }, [getWikiOverride, slug]);
+  // Image-state isolation: strictly query only this variant's slug so
+  // editing a Normal unit's stats/image can never leak onto its Shiny asset.
+  const liveOverride = useMemo(() => getWikiOverride?.(resolvedSlug) || null, [getWikiOverride, resolvedSlug]);
 
-  const icon = useMemo(
-    () => imageUrl || liveImageUrl || cachedImageUrl || getUnitIcon(slug, shiny),
-    [imageUrl, liveImageUrl, cachedImageUrl, slug, shiny]
+  const candidates = useMemo(
+    () => collectImageCandidates(
+      imageUrl,
+      liveOverride?.imageUrl,
+      liveOverride?.fallbackImageUrl,
+      cachedImageUrl,
+      getUnitIcon(resolvedSlug, isShinyVariant),
+      getPublicUnitIcon(resolvedSlug, isShinyVariant),
+    ),
+    [imageUrl, liveOverride?.imageUrl, liveOverride?.fallbackImageUrl, cachedImageUrl, resolvedSlug, isShinyVariant]
   );
+
+  const [failedIndex, setFailedIndex] = useState(() => firstUnfailedIndex(candidates));
+
+  useEffect(() => {
+    setFailedIndex(firstUnfailedIndex(candidates));
+  }, [candidates]);
+
+  const activeSrc = candidates[failedIndex] || null;
+
+  const handleImageError = () => {
+    if (activeSrc) rememberFailedImageUrl(activeSrc);
+    setFailedIndex((prev) => {
+      let next = prev + 1;
+      while (next < candidates.length && FAILED_IMAGE_URLS.has(candidates[next])) next += 1;
+      return next;
+    });
+  };
 
   return (
     <div
@@ -37,8 +80,19 @@ function UnitIcon({ slug, name, glowColor, shiny = false, size = 64, imageUrl = 
     >
       <div className="unit-icon-glow" />
       <div className="unit-icon-squircle">
-        {icon ? (
-          <img src={resolveImageUrl(icon)} alt={name} className="unit-icon-img" loading="lazy" decoding="async" />
+        {activeSrc ? (
+          <img
+            key={activeSrc}
+            src={activeSrc}
+            alt={name}
+            width={size}
+            height={size}
+            className="unit-icon-img"
+            loading="lazy"
+            decoding="async"
+            draggable={false}
+            onError={handleImageError}
+          />
         ) : (
           <div className="unit-icon-fallback">{name?.[0] ?? '?'}</div>
         )}

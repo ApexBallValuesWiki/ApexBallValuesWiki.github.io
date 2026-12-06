@@ -1,0 +1,25 @@
+.kt .kt-line { display: inline; }
+.kt .kt-unit {
+  display: inline-block;
+}
+.kt.kt-in .kt-unit {
+  animation: kt-rise calc(0.58s / var(--theme-speed, 1)) cubic-bezier(0.22, 1, 0.36, 1) calc(var(--kt-delay, 0s) / var(--theme-speed, 1)) both;
+}
+@keyframes kt-rise {
+  from { opacity: 0.92; transform: translateY(0.32em) rotate(1.2deg) scale(0.985); }
+  to { opacity: 1; transform: none; }
+}
+html[data-motion="off"] .kt-unit,
+html[data-reduced-motion="true"] .kt-unit,
+html[data-anim-speed="none"] .kt-unit {
+  animation: none !important;
+  opacity: 1;
+  transform: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  html:not([data-motion="on"]) .kt-unit {
+    animation: none !important;
+    opacity: 1;
+    transform: none;
+  }
+}

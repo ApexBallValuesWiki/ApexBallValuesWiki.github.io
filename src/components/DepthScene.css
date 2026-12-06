@@ -1,0 +1,63 @@
+.depth-scene {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  perspective: 900px;
+  contain: layout paint style;
+  z-index: 0;
+}
+.depth-obj {
+  position: absolute;
+  display: block;
+}
+.depth-ring-a {
+  width: 260px;
+  height: 260px;
+  right: 6%;
+  top: 8%;
+  border-radius: 50%;
+  border: 1.5px solid color-mix(in srgb, var(--accent, #fff) 50%, transparent);
+  box-shadow: 0 0 22px color-mix(in srgb, var(--accent, #fff) 18%, transparent);
+  transform: rotateX(64deg) rotateZ(12deg);
+}
+.depth-ring-b {
+  width: 150px;
+  height: 150px;
+  right: 22%;
+  top: 42%;
+  border-radius: 50%;
+  border: 2px dashed color-mix(in srgb, var(--accent, #fff) 36%, transparent);
+  transform: rotateX(58deg) rotateZ(-16deg);
+}
+.depth-slab {
+  width: 120px;
+  height: 76px;
+  right: 12%;
+  bottom: 14%;
+  border-radius: var(--radius, 14px);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent, #fff) 22%, rgba(10, 10, 16, 0.7)), rgba(10, 10, 16, 0.45));
+  border: 1px solid color-mix(in srgb, var(--accent, #fff) 45%, transparent);
+  box-shadow: 0 12px 28px -16px color-mix(in srgb, var(--accent, #fff) 42%, transparent);
+  transform: rotateY(-20deg) rotateX(10deg);
+}
+.depth-orb {
+  width: 46px;
+  height: 46px;
+  left: 8%;
+  bottom: 24%;
+  border-radius: 50%;
+  background: radial-gradient(circle at 32% 30%, color-mix(in srgb, var(--accent, #fff) 85%, #fff), color-mix(in srgb, var(--accent, #fff) 30%, #06060a));
+  box-shadow: 0 0 20px color-mix(in srgb, var(--accent, #fff) 32%, transparent);
+}
+@keyframes depth-turn { to { transform: rotateX(64deg) rotateZ(372deg); } }
+@keyframes depth-turn-rev { to { transform: rotateX(58deg) rotateZ(-376deg); } }
+@keyframes depth-bob { from { translate: 0 0; } to { translate: 0 -16px; } }
+html[data-motion="off"] .depth-obj,
+html[data-anim-speed="none"] .depth-obj { animation: none !important; }
+@media (max-width: 760px) { .depth-ring-a { width: 170px; height: 170px; } .depth-ring-b, .depth-slab { display: none; } }
+
+/* Theme editor — "Ambient depth objects" OFF hides every floating scene. */
+html[data-scroll-scene="false"] .depth-scene {
+  display: none !important;
+}

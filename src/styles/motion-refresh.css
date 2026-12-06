@@ -1,0 +1,164 @@
+/* Motion refresh v2 — slow, calm, intentional.
+   Operator: "SMOOTH, SLOW animations (1–2s), not fast/immediate" and
+   "everything moved like crazy" → no global transforms, no infinite pulses,
+   no blanket entrance replays. Reveal only where it reads as typography. */
+:root {
+  --motion-ease: cubic-bezier(0.4, 0, 0.15, 1);
+  --motion-slow: 1.4s;
+}
+
+/* Headline reveals are kinetic now (KineticText) — no second parent fade. */
+.page-intro .page-intro-copy > p, .page-intro-body, .wsh-sub {
+  animation: text-fade calc(0.45s / var(--theme-speed, 1)) calc(0.05s / var(--theme-speed, 1)) var(--motion-ease) both;
+}
+@keyframes text-fade { from { opacity: .45; } to { opacity: 1; } }
+
+/* Interactive states: colour only, deliberately slow, never layout-shifting. */
+.btn, .preset-chip, .admin-cat-tab, .theme-preset-chip, .nav-item {
+  transition: background-color calc(0.7s * var(--anim-speed, 1)) var(--motion-ease), border-color calc(0.7s * var(--anim-speed, 1)) var(--motion-ease),
+              color calc(0.7s * var(--anim-speed, 1)) var(--motion-ease), box-shadow calc(0.9s * var(--anim-speed, 1)) var(--motion-ease);
+}
+/* Cards: glow changes only — no translate/scale on hover (unit art stayed put). */
+.entity-card, .wiki-portal-tile, .credit-card {
+  transition: box-shadow calc(0.9s * var(--anim-speed, 1)) var(--motion-ease), border-color calc(0.65s * var(--anim-speed, 1)) var(--motion-ease), opacity calc(0.65s * var(--anim-speed, 1)) var(--motion-ease);
+}
+.entity-card:hover, .wiki-portal-tile:hover {
+  box-shadow: 0 18px 44px -24px color-mix(in srgb, var(--accent, #ffffff) 42%, transparent);
+}
+/* Toasts slide softly. */
+.toast { animation: toast-soft calc(1.2s / var(--theme-speed, 1)) var(--motion-ease) both; }
+@keyframes toast-soft { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
+
+/* NOTE: no unscoped prefers-reduced-motion block here — an unscoped
+   * { animation-duration: .01ms } made every infinite animation strobe when
+   the visitor used "force smooth motion" (data-motion="on") on a PC
+   reporting OS reduce-motion ("animations 10000x / going ham"). The site's
+   own gates scope reduce-motion to html:not([data-motion="on"]). */
+/* Theme customization consumers (Surface & feel sliders). */
+.card, .entity-card, .admin-card, .cmp-panel, .credit-card, .admin-sidebar,
+.theme-section-card, .wiki-portal-tile { border-radius: var(--ui-radius, 16px); }
+.page-intro h1, .wsh h1, .apex-hero-display {
+  text-shadow: 0 0 calc(var(--title-glow, 0.5) * 46px) color-mix(in srgb, var(--accent, #fff) calc(var(--title-glow, 0.5) * 60%), transparent);
+}
+
+/* Render artwork takes the theme accent (operator: "apply the theme color
+   to the images"). */
+.wiki-section-art {
+  background: color-mix(in srgb, var(--accent, #fff) 20%, #060609);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent, #fff) 55%, transparent),
+              0 0 14px color-mix(in srgb, var(--accent, #fff) 30%, transparent);
+}
+.wsh-art {
+  filter: drop-shadow(0 0 14px color-mix(in srgb, var(--accent, #fff) 45%, transparent));
+}
+
+/* Cursor-light inversion (operator 2026-11-19, rev 3 — "no box in the text,
+   only the portion the cursor glow touches"):
+   - .spot-glow  = a feathered radial ellipse (alpha reaches 0 exactly at the
+     layer edges — it can never render as a rounded-rect box).
+   - .spot-ink   = clone of the header text; its inverted colour is painted
+     with background-clip:text, so ONLY glyph pixels exist and only where the
+     second feathered gradient is strong — letters cut mid-stroke as the light
+     passes, never the whole word. No CSS mask involved (mask-less browsers
+     still can't produce a box: the glow is a gradient, the ink is clipped to
+     text). Text only, headers only; pointer-driven (utils/spotlight.js), no
+     :hover rules, so quiet-text-hover cannot strip it. */
+.home .landing-surface h1,
+.home .landing-surface h2 {
+  width: fit-content;
+  border-radius: .16em;
+  padding: 0 .16em;
+  margin-left: -.16em;
+}
+.spot-head { position: relative; }
+.spot-layer {
+  position: absolute;
+  inset: 0;
+  display: block;
+  padding: inherit;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .24s var(--motion-ease);
+}
+/* LIQUID LIGHT (operator 2026-11-19: "shape of the light should be liquid
+   (slight waves) as the cursor moves"). The glow box extends 200px past the
+   header on every side; the biggest blob reaches ~178px (130 half + blur), so
+   the light ALWAYS dies inside the box — the border can never cut it. Blob
+   offsets include the same 200px pad. Positioning uses the individual
+   `translate` property so the wobble keyframes (rotate/scale/border-radius)
+   never fight the cursor position. */
+.spot-glow {
+  position: absolute;
+  inset: -200px;
+  background: none;
+  pointer-events: none;
+}
+.spot-blob {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 260px;
+  height: 240px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.78) 0%, rgba(255, 255, 255, 0.34) 44%, transparent 72%);
+  translate: calc(var(--bx, var(--sx, 50%)) + 70px) calc(var(--by, var(--sy, 50%)) + 80px);
+  animation: spot-wobble 5.6s ease-in-out infinite alternate;
+}
+.spot-blob-trail {
+  width: 180px;
+  height: 160px;
+}
+.spot-blob-t1 {
+  opacity: 0.55;
+  translate: calc(var(--t1x, var(--sx, 50%)) + 110px) calc(var(--t1y, var(--sy, 50%)) + 120px);
+  animation-duration: 6.4s;
+  animation-delay: -1.8s;
+}
+.spot-blob-t2 {
+  opacity: 0.32;
+  translate: calc(var(--t2x, var(--sx, 50%)) + 110px) calc(var(--t2y, var(--sy, 50%)) + 120px);
+  animation-duration: 7.2s;
+  animation-delay: -3.4s;
+}
+@keyframes spot-wobble {
+  0% { transform: rotate(-4deg) scale(1, 0.96); }
+  50% { transform: rotate(3deg) scale(1.07, 1.02); }
+  100% { transform: rotate(7deg) scale(0.97, 1.04); }
+}
+.spot-ink {
+  position: absolute;
+  inset: 0;
+  padding: inherit;
+  color: var(--bg, #060609);
+}
+@supports ((-webkit-background-clip: text) or (background-clip: text)) {
+  .spot-ink {
+    color: transparent;
+    -webkit-text-fill-color: transparent;
+    -webkit-background-clip: text;
+    background-clip: text;
+    background-image: radial-gradient(ellipse 120px 120px at var(--sx, 50%) var(--sy, 50%),
+        var(--bg, #060609) 0%,
+        color-mix(in srgb, var(--bg, #060609) 80%, transparent) 45%,
+        transparent 100%);
+  }
+  .spot-ink .kt-unit,
+  .spot-ink .kt-letter {
+    display: inline;
+  }
+}
+
+.spot-layer, .spot-layer * { animation: none !important; }
+/* The liquid blobs are the only thing allowed to animate inside the layer. */
+.spot-layer .spot-blob { animation: spot-wobble 5.6s ease-in-out infinite alternate !important; }
+.spot-head.is-spot > .spot-layer { opacity: 1; }
+.spot-layer .kt-unit, .spot-layer [class*="kt-"] { opacity: 1 !important; transform: none !important; }
+html[data-motion="off"] .spot-layer, html[data-anim-speed="none"] .spot-layer { transition: none; }
+html[data-motion="off"] .spot-blob, html[data-anim-speed="none"] .spot-blob { animation: none !important; }
+
+/* Every page's content fades in smoothly as it appears. */
+.page-content { animation: page-content-in .26s var(--motion-ease) both; }
+@keyframes page-content-in { from { opacity: .45; } to { opacity: 1; } }
+html[data-motion="off"] .page-content, html[data-anim-speed="none"] .page-content {
+  animation: none;
+}

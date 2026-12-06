@@ -22,6 +22,13 @@ export default function LandingBackdrop() {
     let pointerX = window.innerWidth * 0.68;
     let pointerY = window.innerHeight * 0.42;
     let hasPointer = false;
+    let cachedBox = null;
+    let cachedMaxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+
+    const refreshBounds = () => {
+      cachedBox = null;
+      cachedMaxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+    };
 
     const update = () => {
       frame = 0;
@@ -32,17 +39,16 @@ export default function LandingBackdrop() {
         return;
       }
 
-      const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
-      const progress = Math.max(0, Math.min(1, window.scrollY / maxScroll));
+      const progress = Math.max(0, Math.min(1, window.scrollY / cachedMaxScroll));
       const px = hasPointer ? (pointerX / Math.max(1, window.innerWidth) - 0.5) : 0;
       const py = hasPointer ? (pointerY / Math.max(1, window.innerHeight) - 0.5) : 0;
       // Move the entire shape as one piece. Its internal geometry never changes.
       shape.style.transform = `translate3d(${(px * 14).toFixed(1)}px, ${(py * 12 - progress * 34).toFixed(1)}px, 0) rotate(${(px * 1.4 + progress * 3).toFixed(2)}deg)`;
 
       if (hasPointer) {
-        const box = shape.getBoundingClientRect();
-        const x = Math.max(0, Math.min(100, ((pointerX - box.left) / Math.max(1, box.width)) * 100));
-        const y = Math.max(0, Math.min(100, ((pointerY - box.top) / Math.max(1, box.height)) * 100));
+        if (!cachedBox) cachedBox = shape.getBoundingClientRect();
+        const x = Math.max(0, Math.min(100, ((pointerX - cachedBox.left) / Math.max(1, cachedBox.width)) * 100));
+        const y = Math.max(0, Math.min(100, ((pointerY - cachedBox.top) / Math.max(1, cachedBox.height)) * 100));
         spotlight.setAttribute('cx', `${x.toFixed(1)}%`);
         spotlight.setAttribute('cy', `${y.toFixed(1)}%`);
       }
@@ -50,6 +56,14 @@ export default function LandingBackdrop() {
 
     const scheduleUpdate = () => {
       if (!frame) frame = window.requestAnimationFrame(update);
+    };
+    const onScroll = () => {
+      cachedBox = null;
+      scheduleUpdate();
+    };
+    const onResize = () => {
+      refreshBounds();
+      scheduleUpdate();
     };
     const onPointerMove = (event) => {
       if (!finePointer.matches) return;
@@ -61,15 +75,15 @@ export default function LandingBackdrop() {
 
     scheduleUpdate();
     window.addEventListener('pointermove', onPointerMove, { passive: true });
-    window.addEventListener('scroll', scheduleUpdate, { passive: true });
-    window.addEventListener('resize', scheduleUpdate, { passive: true });
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onResize, { passive: true });
     reducedMotion.addEventListener?.('change', scheduleUpdate);
 
     return () => {
       if (frame) window.cancelAnimationFrame(frame);
       window.removeEventListener('pointermove', onPointerMove);
-      window.removeEventListener('scroll', scheduleUpdate);
-      window.removeEventListener('resize', scheduleUpdate);
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onResize);
       reducedMotion.removeEventListener?.('change', scheduleUpdate);
     };
   }, []);

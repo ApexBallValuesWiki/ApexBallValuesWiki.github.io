@@ -1,8 +1,9 @@
-// Website decoration only. These are the 20 character images supplied by the
-// team; they never change a unit's Wiki/Values image or its shiny variant.
-// The PNGs are the portable/picture-fallback source, the WebP files are the
-// lossless-fidelity desktop presentation copies. Both sets are self-hosted.
+// The 38 self-hosted character artworks used by the hero showcase. The live
+// Wiki/Values image remains first priority; unitIcons.js also reuses these as a
+// normal-unit fallback when no live portrait is available. Shiny variants stay isolated.
 import wukong from '../assets/units/provided/wukongball.png';
+import shadowPrince from '../assets/units/provided/shadowprince.png';
+import jester from '../assets/units/provided/jester.png';
 import brainball from '../assets/units/provided/brainball.png';
 import fancyball from '../assets/units/provided/fancyball.png';
 import hephaestus from '../assets/units/provided/hephaestusball.png';
@@ -24,6 +25,8 @@ import hackerBall from '../assets/units/provided/hackerball.png';
 import forestBall from '../assets/units/provided/forestball.png';
 
 import wukongDesktop from '../assets/units/hero-desktop/wukongball.webp';
+import shadowPrinceDesktop from '../assets/units/hero-desktop/shadowprince.webp';
+import jesterDesktop from '../assets/units/hero-desktop/jester.webp';
 import brainballDesktop from '../assets/units/hero-desktop/brainball.webp';
 import fancyballDesktop from '../assets/units/hero-desktop/fancyball.webp';
 import hephaestusDesktop from '../assets/units/hero-desktop/hephaestusball.webp';
@@ -44,8 +47,44 @@ import overclockedOverlordDesktop from '../assets/units/hero-desktop/overclocked
 import hackerBallDesktop from '../assets/units/hero-desktop/hackerball.webp';
 import forestBallDesktop from '../assets/units/hero-desktop/forestball.webp';
 
+import goldenMonkey from '../assets/units/provided/goldenmonkey.png';
+import richBall from '../assets/units/provided/richball.png';
+import mechaBall from '../assets/units/provided/mechaball.png';
+import adBall from '../assets/units/provided/adball.png';
+import angelBall from '../assets/units/provided/angelball.png';
+import templeBall from '../assets/units/provided/templeball.png';
+import piercer from '../assets/units/provided/piercer.png';
+import geodeBall from '../assets/units/provided/geodeball.png';
+import heartwormBall from '../assets/units/provided/heartwormball.png';
+import robosanta from '../assets/units/provided/robosanta.png';
+import tartarusBall from '../assets/units/provided/tartarusball.png';
+import frostAngel from '../assets/units/provided/frostangel.png';
+import tangoBall from '../assets/units/provided/tangoball.png';
+import mafiaMonkey from '../assets/units/provided/mafiamonkey.png';
+import zeusBall from '../assets/units/provided/zeusball.png';
+import moonlightBall from '../assets/units/provided/moonlightball.png';
+
+import goldenMonkeyDesktop from '../assets/units/hero-desktop/goldenmonkey.webp';
+import richBallDesktop from '../assets/units/hero-desktop/richball.webp';
+import mechaBallDesktop from '../assets/units/hero-desktop/mechaball.webp';
+import adBallDesktop from '../assets/units/hero-desktop/adball.webp';
+import angelBallDesktop from '../assets/units/hero-desktop/angelball.webp';
+import templeBallDesktop from '../assets/units/hero-desktop/templeball.webp';
+import piercerDesktop from '../assets/units/hero-desktop/piercer.webp';
+import geodeBallDesktop from '../assets/units/hero-desktop/geodeball.webp';
+import heartwormBallDesktop from '../assets/units/hero-desktop/heartwormball.webp';
+import robosantaDesktop from '../assets/units/hero-desktop/robosanta.webp';
+import tartarusBallDesktop from '../assets/units/hero-desktop/tartarusball.webp';
+import frostAngelDesktop from '../assets/units/hero-desktop/frostangel.webp';
+import tangoBallDesktop from '../assets/units/hero-desktop/tangoball.webp';
+import mafiaMonkeyDesktop from '../assets/units/hero-desktop/mafiamonkey.webp';
+import zeusBallDesktop from '../assets/units/hero-desktop/zeusball.webp';
+import moonlightBallDesktop from '../assets/units/hero-desktop/moonlightball.webp';
+
 export const HERO_ARTWORK = Object.freeze([
   { slug: 'wukong', name: 'Wukong', image: wukong, desktopImage: wukongDesktop },
+  { slug: 'shadow-prince', name: 'Shadow Prince', image: shadowPrince, desktopImage: shadowPrinceDesktop },
+  { slug: 'jester', name: 'Jester', image: jester, desktopImage: jesterDesktop },
   { slug: 'brainball', name: 'Brain Ball', image: brainball, desktopImage: brainballDesktop },
   { slug: 'fancyball', name: 'Fancy Ball', image: fancyball, desktopImage: fancyballDesktop },
   { slug: 'hephaestus', name: 'Hephaestus', image: hephaestus, desktopImage: hephaestusDesktop },
@@ -65,6 +104,22 @@ export const HERO_ARTWORK = Object.freeze([
   { slug: 'overclocked-overlord', name: 'Overclocked Overlord', image: overclockedOverlord, desktopImage: overclockedOverlordDesktop },
   { slug: 'hacker-ball', name: 'Hacker Ball', image: hackerBall, desktopImage: hackerBallDesktop },
   { slug: 'forest-ball', name: 'Forest Ball', image: forestBall, desktopImage: forestBallDesktop },
+  { slug: 'golden-monkey', name: 'Golden Monkey King', image: goldenMonkey, desktopImage: goldenMonkeyDesktop },
+  { slug: 'rich-ball', name: 'Rich Ball', image: richBall, desktopImage: richBallDesktop },
+  { slug: 'mecha-ball', name: 'Mecha Ball', image: mechaBall, desktopImage: mechaBallDesktop },
+  { slug: 'ad-ball', name: 'Ad Ball', image: adBall, desktopImage: adBallDesktop },
+  { slug: 'angel-ball', name: 'Angel Ball', image: angelBall, desktopImage: angelBallDesktop },
+  { slug: 'temple-ball', name: 'Temple Ball', image: templeBall, desktopImage: templeBallDesktop },
+  { slug: 'piercer', name: 'Piercer', image: piercer, desktopImage: piercerDesktop },
+  { slug: 'geode-ball', name: 'Geode Ball', image: geodeBall, desktopImage: geodeBallDesktop },
+  { slug: 'heartworm-ball', name: 'Heartworm Ball', image: heartwormBall, desktopImage: heartwormBallDesktop },
+  { slug: 'robo-santa', name: 'Robo Santa', image: robosanta, desktopImage: robosantaDesktop },
+  { slug: 'tartarus-ball', name: 'Tartarus Ball', image: tartarusBall, desktopImage: tartarusBallDesktop },
+  { slug: 'frost-angel', name: 'Frost Angel', image: frostAngel, desktopImage: frostAngelDesktop },
+  { slug: 'tango-ball', name: 'Tango Ball', image: tangoBall, desktopImage: tangoBallDesktop },
+  { slug: 'mafia-monkey', name: 'Mafia Monkey', image: mafiaMonkey, desktopImage: mafiaMonkeyDesktop },
+  { slug: 'zeus-ball', name: 'Zeus Ball', image: zeusBall, desktopImage: zeusBallDesktop },
+  { slug: 'moonlight-ball', name: 'Moonlight Ball', image: moonlightBall, desktopImage: moonlightBallDesktop },
 ]);
 
 export const HERO_ARTWORK_COUNT = HERO_ARTWORK.length;

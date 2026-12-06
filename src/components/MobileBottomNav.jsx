@@ -14,6 +14,15 @@ const NAV_ICONS = {
   Admin: <path d="M12 3 20 6v5c0 5-3 8-8 10-5-2-8-5-8-10V6z" />,
 };
 
+const MOBILE_TUTORIAL_TARGET = {
+  '/wiki': 'mobile-nav-wiki',
+  '/values': 'mobile-nav-values',
+  '/values/calculator': 'mobile-nav-calc',
+  '/minigames': 'mobile-nav-games',
+  '/achievements': 'mobile-nav-awards',
+  '/theme-editor': 'mobile-nav-theme',
+};
+
 export default function MobileBottomNav() {
   const { isAdmin } = useAdminStatus();
   const location = useLocation();
@@ -26,6 +35,7 @@ export default function MobileBottomNav() {
         <NavLink
           key={link.to}
           to={link.to}
+          data-tutorial-target={MOBILE_TUTORIAL_TARGET[link.to]}
           className={({ isActive }) => {
             const effectiveActive = link.to === '/values' && isCalcRoute ? false : isActive;
             return effectiveActive ? 'mbn-item active' : 'mbn-item';

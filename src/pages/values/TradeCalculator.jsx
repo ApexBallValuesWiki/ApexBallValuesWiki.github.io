@@ -1,15 +1,18 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { createPortal } from 'react-dom';
+import { useSearchParams, Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import PageShell from '../../components/PageShell';
+import SectionSubnav from '../../components/SectionSubnav';
 import { VALUES_NAV } from '../../config/navigation';
-import { getRarityGlow, isShinyRarity } from '../../data/taxonomy';
+import { getCardGlow, unitIsShiny } from '../../data/taxonomy';
 import { useLiveValues } from '../../hooks/useLiveValues';
 import { evaluateTrade, valueFromGems, valueFromCoins, gemsFromValue, coinsFromValue } from '../../utils/calculator';
 import { averageDemandPercent, demandVerdict } from '../../utils/valueRules';
 import { encodeState, decodeState, loadFromLocalStorage, saveToLocalStorage } from '../../utils/tradePersistence';
 import UnitIcon from '../../components/UnitIcon';
 import ThemeCutout from '../../components/ThemeCutout';
+import KineticText from '../../components/KineticText';
 import ValueEntryPicker from '../../components/ValueEntryPicker';
 import { CURRENCIES, CURRENCY_BY_SLUG, clampQuantity, isCurrencySlug } from '../../data/currency';
 import { formatCompactNumber, formatFullNumber, parseCompactValue } from '../../utils/formatNumber';
@@ -80,7 +83,21 @@ function resolveEntry(entry, valueEntries) {
   const source = valueEntries.find((valueEntry) => valueEntry.slug === entry.slug);
   if (!source) return { ...entry, missing: true, tradeValue: 0 };
   if (source.specialValue) {
-    return { ...entry, name: source.name, rarity: source.rarity, kind: source.kind, imageUrl: source.imageUrl ?? null, image_url: source.imageUrl ?? null, unitValue: 0, tradeValue: 0, tradeValueMax: 0, specialValue: source.specialValue };
+    const img = source.imageUrl ?? source.image_url ?? source.image ?? null;
+    return {
+      ...entry,
+      name: source.name,
+      rarity: source.rarity,
+      kind: source.kind,
+      demand: source.demand,
+      scarcity: source.scarcity,
+      imageUrl: img,
+      image_url: img,
+      unitValue: 0,
+      tradeValue: 0,
+      tradeValueMax: 0,
+      specialValue: source.specialValue,
+    };
   }
   const unitValue = source.tradeValue ?? 0;
   return {
@@ -172,9 +189,12 @@ export default function TradeCalculator() {
   // published range). Totals for both ends are shown under the value meter.
   const rangeTotals = useMemo(() => {
     const sum = (list, key) => list.reduce((total, entry) => total + (Number(entry[key]) || 0), 0);
+    const markers = (list) => [...new Set(list.map((entry) => entry?.specialValue).filter(Boolean))];
     return {
       aMin: sum(computedA, 'tradeValue'), aMax: sum(computedA, 'tradeValueMax'),
       bMin: sum(computedB, 'tradeValue'), bMax: sum(computedB, 'tradeValueMax'),
+      aSpecial: markers(computedA),
+      bSpecial: markers(computedB),
     };
   }, [computedA, computedB]);
   const demandYou = useMemo(() => averageDemandPercent(computedA), [computedA]);
@@ -335,15 +355,26 @@ export default function TradeCalculator() {
           floating
           className="calc-head-cutout"
         />
-        <div>
-          <h1><ThemeCutout as="span" className="calc-heading-art" src={calculatorDecoration} /><span>Trade Calculator</span></h1>
-          <p className="crumb">Values / Trade Calculator</p>
+        <div className="calc-head-title-block">
+          <div className="calc-head-kicker-row">
+            <p className="crumb" style={{ margin: 0 }}><Link to="/values">Values</Link> / Trade Calculator</p>
+            <span className="calc-live-badge">{allValueEntries.length} live values</span>
+          </div>
+          <h1>
+            <ThemeCutout as="span" className="calc-heading-art" src={calculatorDecoration} />
+            <KineticText text="Trade Calculator" />
+          </h1>
           {liveValuesError && <p className="pending-flag">Live values could not load; using bundled fallback values.</p>}
         </div>
         <div className="calc-page-actions">
           <button type="button" className="calc-swap" onClick={swapSides}>
             ⇄ Swap
           </button>
+          {(sideA.length > 0 || sideB.length > 0) && (
+            <button type="button" className="calc-action-btn calc-action-danger" onClick={() => { setSideA([]); setSideB([]); }}>
+              ✕ Clear Both
+            </button>
+          )}
           <button type="button" className="calc-share" onClick={saveCurrentTrade}>
             💾 Save
           </button>
@@ -358,6 +389,8 @@ export default function TradeCalculator() {
           </button>
         </div>
       </div>
+
+      <SectionSubnav mode="values" activeSection="calculator" />
 
       <div className="calc-arena">
         <TradeSide
@@ -406,11 +439,13 @@ export default function TradeCalculator() {
   );
 }
 
-function rangeLabel(min, max) {
+function rangeLabel(min, max, specialMarkers = []) {
   const lo = Number(min) || 0;
   const hi = Number(max) || 0;
-  if (!lo && !hi) return '—';
-  return hi > lo ? `${formatCompactNumber(lo)}–${formatCompactNumber(hi)}` : formatCompactNumber(lo);
+  const specialText = specialMarkers.length ? specialMarkers.join(' / ') : '';
+  if (!lo && !hi) return specialText || '—';
+  const numText = hi > lo ? `${formatCompactNumber(lo)}–${formatCompactNumber(hi)}` : formatCompactNumber(lo);
+  return specialText ? `${numText} + ${specialText}` : numText;
 }
 
 function formatDemand(value) {
@@ -420,9 +455,9 @@ function formatDemand(value) {
 function MeterRow({ label, value, display, max, colorVar, rangeMax }) {
   const safeMax = Math.max(1, Number(max) || 1);
   const current = Number(value) || 0;
-  const percent = Math.max(3, Math.min(100, (current / safeMax) * 100));
+  const percent = current <= 0 ? 0 : Math.max(3, Math.min(100, (current / safeMax) * 100));
   const top = Number(rangeMax) || current;
-  const rangePercent = Math.max(percent, Math.min(100, (top / safeMax) * 100));
+  const rangePercent = top <= 0 ? 0 : Math.max(percent, Math.min(100, (top / safeMax) * 100));
   return (
     <div className="calc-meter-row" style={{ '--meter-color': `var(${colorVar})` }}>
       <div className="calc-meter-head">
@@ -452,6 +487,11 @@ function VerdictColumn({ result, balanceAmounts, onBalance, ranges, demandYou, d
   const coinsMeta = CURRENCY_BY_SLUG['currency:coins'];
   // The top-up lands on the LIGHTER side (diff>0 means THEY give more).
   const topUpSide = result.diff > 0 ? 'YOUR' : 'THEIR';
+  const sumAB = result.totalA + result.totalB;
+  const youShare = sumAB > 0 ? Math.max(4, Math.min(96, (result.totalA / sumAB) * 100)) : 50;
+  const themShare = 100 - youShare;
+  const hasSpecialSides = (ranges?.aSpecial?.length || 0) > 0 || (ranges?.bSpecial?.length || 0) > 0;
+  const allSpecialMarkers = [...new Set([...(ranges?.aSpecial || []), ...(ranges?.bSpecial || [])])];
   return (
     <div className="calc-verdict-col">
       <div className="calc-vs-mark">VS</div>
@@ -469,6 +509,21 @@ function VerdictColumn({ result, balanceAmounts, onBalance, ranges, demandYou, d
           {overpayLabel(result)}
         </div>
       )}
+      {hasSpecialSides && (
+        <div className="calc-verdict-diff">
+          Includes {allSpecialMarkers.join(' / ')} items (no fixed numeric value) — check O/C rank &amp; demand manually.
+        </div>
+      )}
+      <div className="calc-tug-wrap" aria-label="Offer balance bar">
+        <div className="calc-tug-labels">
+          <span className="you">YOU {Math.round(youShare)}%</span>
+          <span className="them">THEY {Math.round(themShare)}%</span>
+        </div>
+        <div className="calc-tug-track">
+          <div className="calc-tug-you" style={{ width: `${youShare}%` }} />
+          <div className="calc-tug-them" style={{ width: `${themShare}%` }} />
+        </div>
+      </div>
       {/* Four directly comparable bars: YOU value, YOU demand, THEY value,
           THEY demand. Value ranges are drawn on the value bar itself (a
           lighter min->max segment) instead of a separate text block. */}
@@ -476,12 +531,12 @@ function VerdictColumn({ result, balanceAmounts, onBalance, ranges, demandYou, d
         <MeterRow label="VALUE" colorVar="--you-color"
           value={result.totalA} rangeMax={ranges?.aMax ?? result.totalA}
           max={Math.max(result.totalA, result.totalB, ranges?.aMax || 0, ranges?.bMax || 0, 1)}
-          display={rangeLabel(ranges?.aMin ?? result.totalA, ranges?.aMax ?? result.totalA)} />
+          display={rangeLabel(ranges?.aMin ?? result.totalA, ranges?.aMax ?? result.totalA, ranges?.aSpecial)} />
         <MeterRow label="DEMAND" colorVar="--you-color" value={demandYou || 0} max={100} display={formatDemand(demandYou)} />
         <MeterRow label="VALUE" colorVar="--them-color"
           value={result.totalB} rangeMax={ranges?.bMax ?? result.totalB}
           max={Math.max(result.totalA, result.totalB, ranges?.aMax || 0, ranges?.bMax || 0, 1)}
-          display={rangeLabel(ranges?.bMin ?? result.totalB, ranges?.bMax ?? result.totalB)} />
+          display={rangeLabel(ranges?.bMin ?? result.totalB, ranges?.bMax ?? result.totalB, ranges?.bSpecial)} />
         <MeterRow label="DEMAND" colorVar="--them-color" value={demandThem || 0} max={100} display={formatDemand(demandThem)} />
       </div>
       <div className="calc-w-summary">
@@ -536,7 +591,7 @@ function TradeHistory({ history, onLoad, onDelete }) {
 
   return (
     <section className="calc-history">
-      <h2>Recent Trades</h2>
+      <KineticText as="h2" text="Recent Trades" />
       <div className="calc-history-grid">
         {history.map((entry) => (
           <div key={entry.id} className="calc-history-card">
@@ -573,6 +628,10 @@ function HistorySide({ label, rows }) {
 
 function TradeSide({ side, label, entries, setEntries, computed, valueEntries, recentEntries, rememberRecent, onPickCurrency }) {
   const total = computed.reduce((sum, e) => sum + (e.tradeValue || 0), 0);
+  const specialMarkers = [...new Set(computed.map((e) => e?.specialValue).filter(Boolean))];
+  const totalDisplay = specialMarkers.length
+    ? (total > 0 ? `${formatCompactNumber(total)} + ${specialMarkers.join('/')}` : specialMarkers.join(' / '))
+    : formatCompactNumber(total);
   const sideClass = side === 'A' ? 'calc-side-you' : 'calc-side-them';
 
   // Currency amounts are typed as free text (K/M/B/T), so partial input like
@@ -621,9 +680,17 @@ function TradeSide({ side, label, entries, setEntries, computed, valueEntries, r
   return (
     <div className={`calc-side ${sideClass}`}>
       <div className="calc-side-header">
-        <h2 className="calc-side-title">{label}</h2>
+        <div className="calc-side-id">
+          <h2 className="calc-side-title">{label}</h2>
+          <span className="calc-side-count">{entries.length} {entries.length === 1 ? 'slot' : 'slots'}</span>
+        </div>
         <div className="calc-side-header-right">
-          <span className="calc-side-total" title={`${formatFullNumber(total)} exact`}>{formatCompactNumber(total)}</span>
+          <span
+            className="calc-side-total"
+            title={specialMarkers.length ? `${formatFullNumber(total)} + ${specialMarkers.join(' / ')}` : `${formatFullNumber(total)} exact`}
+          >
+            {totalDisplay}
+          </span>
           {entries.length > 0 && (
             <button type="button" className="calc-clear" onClick={clearSide}>
               Clear
@@ -640,6 +707,20 @@ function TradeSide({ side, label, entries, setEntries, computed, valueEntries, r
         entries={valueEntries}
       />
 
+      <div className="calc-currency-shortcuts" aria-label={`Add currency to ${label}`}>
+        {CURRENCIES.map((currency) => (
+          <button
+            key={currency.slug}
+            type="button"
+            className="calc-currency-shortcut"
+            onClick={() => onPickCurrency(currency)}
+          >
+            <img src={currency.icon} alt="" aria-hidden="true" />
+            + {currency.name}
+          </button>
+        ))}
+      </div>
+
       {recentEntries?.length > 0 && (
         <div className="calc-quick-adds">
           <span>Recent</span>
@@ -652,17 +733,24 @@ function TradeSide({ side, label, entries, setEntries, computed, valueEntries, r
       )}
 
       <div className="calc-entries">
+        {entries.length === 0 && (
+          <div className="calc-empty-tray">
+            <strong>{label} offer is empty</strong>
+            <span>Search units above or tap + Gems / + Coins to build this side.</span>
+          </div>
+        )}
         <AnimatePresence initial={false}>
           {entries.map((entry, idx) => {
             const resolved = computed[idx];
             if (!resolved) return null;
             const isCurrency = resolved.kind === 'currency';
-            const glow = getRarityGlow(resolved.rarity);
+            const glow = getCardGlow(resolved);
 
             return (
               <motion.div
                 key={entry.id}
-                className="calc-entry"
+                className={unitIsShiny(resolved) ? 'calc-entry calc-entry-shiny' : 'calc-entry'}
+                style={{ '--rarity-glow': glow }}
                 initial={{ opacity: 0, height: 0, marginBottom: 0 }}
                 animate={{ opacity: 1, height: 'auto', marginBottom: 10 }}
                 exit={{ opacity: 0, height: 0, marginBottom: 0 }}
@@ -682,7 +770,7 @@ function TradeSide({ side, label, entries, setEntries, computed, valueEntries, r
                     slug={entry.slug}
                     name={resolved.name}
                     glowColor={glow}
-                    shiny={isShinyRarity(resolved.rarity)}
+                    shiny={unitIsShiny(resolved)}
                     size={44}
                     imageUrl={resolved.imageUrl}
                   />
@@ -696,7 +784,7 @@ function TradeSide({ side, label, entries, setEntries, computed, valueEntries, r
                   ) : (
                     <>
                   <span className="calc-entry-meta" style={{ color: glow }}>
-                    {resolved.specialValue || resolved.rarity}
+                    {resolved.rarity}
                   </span>
                   <span className="calc-entry-tiers">
                     Demand: {resolved.demand || '—'} · Scarcity: {resolved.scarcity || '—'}
@@ -736,9 +824,12 @@ function TradeSide({ side, label, entries, setEntries, computed, valueEntries, r
                   </button>
                 </div>
 
-                <div className="calc-entry-value" title={`${formatFullNumber(resolved.tradeValue || 0)} exact`}>
-                  {formatCompactNumber(resolved.tradeValue || 0)}
-                  {resolved.tradeValueMax > resolved.tradeValue && (
+                <div
+                  className="calc-entry-value"
+                  title={resolved.specialValue ? `${resolved.specialValue} — no fixed numeric trade value` : `${formatFullNumber(resolved.tradeValue || 0)} exact`}
+                >
+                  {resolved.specialValue || formatCompactNumber(resolved.tradeValue || 0)}
+                  {!resolved.specialValue && resolved.tradeValueMax > resolved.tradeValue && (
                     <small className="calc-entry-range">–{formatCompactNumber(resolved.tradeValueMax)}</small>
                   )}
                 </div>
@@ -756,9 +847,7 @@ function TradeSide({ side, label, entries, setEntries, computed, valueEntries, r
           })}
         </AnimatePresence>
 
-        {entries.length === 0 && (
-          <div className="calc-empty-side">Use the search above to add units, items, gems or coins to {label}&apos;s side.</div>
-        )}
+
       </div>
     </div>
   );
@@ -785,7 +874,7 @@ function CurrencyAmountModal({ sideLabel, currency, existingAmount = 0, onClose,
     if (amount > 0) onConfirm(amount);
   }
 
-  return (
+  const modal = (
     <div
       className="cam-overlay"
       onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}
@@ -857,4 +946,6 @@ function CurrencyAmountModal({ sideLabel, currency, existingAmount = 0, onClose,
       </div>
     </div>
   );
+
+  return typeof document !== 'undefined' ? createPortal(modal, document.body) : modal;
 }

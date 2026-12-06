@@ -1,0 +1,462 @@
+/* Light-theme surface & contrast overrides.
+   Activated by theme.js whenever relativeLuminance(colors.bg) > 0.35
+   (covers Daylight Studio, Paper Editorial, and user-created light themes). */
+
+/* ---- Elevated Cards, Banners & Panels ------------------------------------ */
+html[data-theme-polarity="light"] .page-intro,
+html[data-theme-polarity="light"] .wsh,
+html[data-theme-polarity="light"] .wiki-hero,
+html[data-theme-polarity="light"] .ts-hero,
+html[data-theme-polarity="light"] .theme-section-card,
+html[data-theme-polarity="light"] .hub-tier-card,
+html[data-theme-polarity="light"] .values-market-strip,
+html[data-theme-polarity="light"] .wiki-portal-tile,
+html[data-theme-polarity="light"] .calc-page-head,
+html[data-theme-polarity="light"] .calc-side,
+html[data-theme-polarity="light"] .calc-verdict-col,
+html[data-theme-polarity="light"] .calc-history-card,
+html[data-theme-polarity="light"] .calc-modal,
+html[data-theme-polarity="light"] .unit-header,
+html[data-theme-polarity="light"] .rarity-list-header,
+html[data-theme-polarity="light"] .vud-hero,
+html[data-theme-polarity="light"] .vud-panel,
+html[data-theme-polarity="light"] .vud-board,
+html[data-theme-polarity="light"] .kv-table-card,
+html[data-theme-polarity="light"] .unit-explorer,
+html[data-theme-polarity="light"] .upgrade-card,
+html[data-theme-polarity="light"] .ability-block,
+html[data-theme-polarity="light"] .attack-block,
+html[data-theme-polarity="light"] .afford-controls,
+html[data-theme-polarity="light"] .afford-summary,
+html[data-theme-polarity="light"] .afford-card,
+html[data-theme-polarity="light"] .cmp-picker,
+html[data-theme-polarity="light"] .cmp-panel,
+html[data-theme-polarity="light"] .mg-card,
+html[data-theme-polarity="light"] .mg-panel,
+html[data-theme-polarity="light"] .bk-panel,
+html[data-theme-polarity="light"] .ach-card,
+html[data-theme-polarity="light"] .usp-panel,
+html[data-theme-polarity="light"] .gus-panel,
+html[data-theme-polarity="light"] .apex-palette,
+html[data-theme-polarity="light"] .card,
+html[data-theme-polarity="light"] .stat-card,
+html[data-theme-polarity="light"] .metric-tile {
+  background:
+    radial-gradient(65% 95% at 88% 12%, color-mix(in srgb, var(--accent, #2563eb) 8%, transparent), transparent 72%),
+    var(--bg-card, #ffffff);
+  border-color: var(--border, #d0d9e6);
+  color: var(--text, #101522);
+  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+html[data-theme-polarity="light"] .hub-tier-card:hover,
+html[data-theme-polarity="light"] .wiki-portal-tile:hover,
+html[data-theme-polarity="light"] .mg-card:hover,
+html[data-theme-polarity="light"] .afford-card:hover {
+  border-color: color-mix(in srgb, var(--accent, #2563eb) 52%, var(--border, #d0d9e6));
+  background:
+    radial-gradient(65% 95% at 88% 12%, color-mix(in srgb, var(--accent, #2563eb) 12%, transparent), transparent 72%),
+    var(--bg-card-hover, #f5f8fd);
+  box-shadow: 0 16px 38px rgba(15, 23, 42, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+}
+
+html[data-theme-polarity="light"] .theme-section-card::after {
+  background: linear-gradient(90deg, rgba(15, 23, 42, 0.14), transparent 80%);
+}
+
+/* ---- Sidebar & Mobile Navigation Bar ------------------------------------- */
+html[data-theme-polarity="light"] .sidebar,
+html[data-theme-polarity="light"] .mobile-nav-drawer .sidebar {
+  background: color-mix(in srgb, var(--bg-elevated, #ffffff) 90%, transparent);
+  border-right-color: var(--border, #d0d9e6);
+  color: var(--text, #101522);
+}
+
+html[data-theme-polarity="light"] .sidebar-title {
+  color: var(--text-faint, #64748b);
+  border-bottom-color: rgba(15, 23, 42, 0.09);
+}
+
+html[data-theme-polarity="light"] .sidebar-children {
+  border-left-color: rgba(15, 23, 42, 0.12);
+}
+
+html[data-theme-polarity="light"] .sidebar-link,
+html[data-theme-polarity="light"] .sidebar-section-label {
+  color: var(--text-dim, #475569);
+}
+
+html[data-theme-polarity="light"] .sidebar-link.top,
+html[data-theme-polarity="light"] .sidebar-section-label {
+  color: var(--text, #101522);
+}
+
+html[data-theme-polarity="light"] .sidebar-link:hover,
+html[data-theme-polarity="light"] .sidebar-section-label:hover,
+html[data-theme-polarity="light"] .sidebar-section-chev-btn:hover {
+  background: color-mix(in srgb, var(--accent, #2563eb) 9%, transparent);
+  color: var(--text, #101522);
+}
+
+html[data-theme-polarity="light"] .sidebar-link.active,
+html[data-theme-polarity="light"] .sidebar-section-label.active {
+  background: var(--text, #101522);
+  color: var(--bg-card, #ffffff);
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.14);
+}
+
+html[data-theme-polarity="light"] .mobile-nav-toggle {
+  background: color-mix(in srgb, var(--bg-elevated, #ffffff) 94%, transparent);
+  border-top-color: rgba(15, 23, 42, 0.1);
+  border-bottom-color: rgba(15, 23, 42, 0.12);
+  color: var(--text, #101522);
+}
+
+/* ---- Interactive Controls, Chips, Inputs, Dropdowns & Nested Tiles ------- */
+html[data-theme-polarity="light"] .theme-studio-tabs button,
+html[data-theme-polarity="light"] .ts-tool-btn,
+html[data-theme-polarity="light"] .theme-btn,
+html[data-theme-polarity="light"] .preset-chip,
+html[data-theme-polarity="light"] .ts-preset-search,
+html[data-theme-polarity="light"] .ts-vault-item,
+html[data-theme-polarity="light"] .ts-vault-save input,
+html[data-theme-polarity="light"] .ts-contrast-pill,
+html[data-theme-polarity="light"] .theme-slider-item,
+html[data-theme-polarity="light"] .color-picker-wrap,
+html[data-theme-polarity="light"] .theme-import-box textarea,
+html[data-theme-polarity="light"] .ts-preview-tabs,
+html[data-theme-polarity="light"] .ts-mini-header,
+html[data-theme-polarity="light"] .live-preview-box,
+html[data-theme-polarity="light"] .ts-badge,
+html[data-theme-polarity="light"] .ts-hero-pill,
+html[data-theme-polarity="light"] .hub-quick-link,
+html[data-theme-polarity="light"] .wsh-btn,
+html[data-theme-polarity="light"] .wiki-hero-btn,
+html[data-theme-polarity="light"] .ts-quick-accents,
+html[data-theme-polarity="light"] .hero-btn.secondary,
+html[data-theme-polarity="light"] .unit-secondary-btn,
+html[data-theme-polarity="light"] .rarity-list-btn,
+html[data-theme-polarity="light"] .shiny-toggle,
+html[data-theme-polarity="light"] .obtain-pill,
+html[data-theme-polarity="light"] .afford-input,
+html[data-theme-polarity="light"] .afford-mode button,
+html[data-theme-polarity="light"] .afford-shiny-toggle,
+html[data-theme-polarity="light"] .calc-action-btn,
+html[data-theme-polarity="light"] .calc-swap,
+html[data-theme-polarity="light"] .calc-share,
+html[data-theme-polarity="light"] .calc-search,
+html[data-theme-polarity="light"] .calc-results,
+html[data-theme-polarity="light"] .calc-entry,
+html[data-theme-polarity="light"] .calc-qty-control,
+html[data-theme-polarity="light"] .calc-empty-tray,
+html[data-theme-polarity="light"] .calc-history-btn,
+html[data-theme-polarity="light"] .calc-modal-close,
+html[data-theme-polarity="light"] .calc-vs-mark,
+html[data-theme-polarity="light"] .cmp-search,
+html[data-theme-polarity="light"] .cmp-results,
+html[data-theme-polarity="light"] .cmp-level,
+html[data-theme-polarity="light"] .usp-search-wrap,
+html[data-theme-polarity="light"] .usp-view-toggle,
+html[data-theme-polarity="light"] .usp-card,
+html[data-theme-polarity="light"] .values-market-chip,
+html[data-theme-polarity="light"] .ach-progress,
+html[data-theme-polarity="light"] .dd-button,
+html[data-theme-polarity="light"] .dd-search {
+  background: color-mix(in srgb, var(--bg, #f2f5fa) 62%, var(--bg-card, #ffffff));
+  border-color: var(--border, #d0d9e6);
+  color: var(--text, #101522);
+}
+
+html[data-theme-polarity="light"] .theme-studio-tabs button:hover,
+html[data-theme-polarity="light"] .ts-tool-btn:hover,
+html[data-theme-polarity="light"] .theme-btn:hover,
+html[data-theme-polarity="light"] .preset-chip:hover,
+html[data-theme-polarity="light"] .hub-quick-link:hover,
+html[data-theme-polarity="light"] .wsh-btn:hover,
+html[data-theme-polarity="light"] .calc-action-btn:hover,
+html[data-theme-polarity="light"] .calc-swap:hover,
+html[data-theme-polarity="light"] .calc-share:hover,
+html[data-theme-polarity="light"] .usp-card:hover,
+html[data-theme-polarity="light"] .values-market-chip:hover,
+html[data-theme-polarity="light"] .dd-button:hover {
+  border-color: color-mix(in srgb, var(--accent, #2563eb) 55%, var(--border, #d0d9e6));
+  background: color-mix(in srgb, var(--accent, #2563eb) 9%, var(--bg-card, #ffffff));
+  color: var(--text, #101522);
+}
+
+html[data-theme-polarity="light"] .theme-studio-tabs button.active,
+html[data-theme-polarity="light"] .preset-chip.active,
+html[data-theme-polarity="light"] .theme-btn.active {
+  background: color-mix(in srgb, var(--accent, #2563eb) 14%, var(--bg-card, #ffffff));
+  border-color: var(--accent, #2563eb);
+  color: var(--text, #101522);
+}
+
+html[data-theme-polarity="light"] .ts-tool-btn.primary,
+html[data-theme-polarity="light"] .theme-btn.primary,
+html[data-theme-polarity="light"] .ts-preview-tabs button.active,
+html[data-theme-polarity="light"] .wsh-btn.primary,
+html[data-theme-polarity="light"] .wiki-hero-btn.primary,
+html[data-theme-polarity="light"] .hero-btn.primary,
+html[data-theme-polarity="light"] .afford-cta,
+html[data-theme-polarity="light"] .afford-mode button.active,
+html[data-theme-polarity="light"] .afford-shiny-toggle.on,
+html[data-theme-polarity="light"] .calc-modal-btn.primary {
+  background: var(--accent, #2563eb);
+  border-color: var(--accent, #2563eb);
+  color: var(--accent-inverse, #ffffff);
+}
+
+html[data-theme-polarity="light"] .ts-live-chip {
+  background: rgba(15, 23, 42, 0.06);
+  border-color: var(--border, #d0d9e6);
+  color: var(--text, #101522);
+}
+
+html[data-theme-polarity="light"] .ts-slider-track {
+  background: rgba(15, 23, 42, 0.14);
+}
+
+html[data-theme-polarity="light"] .ts-slider-fill {
+  background: linear-gradient(90deg, var(--accent, #2563eb), color-mix(in srgb, var(--accent, #2563eb) 65%, #0f172a));
+}
+
+html[data-theme-polarity="light"] .ts-slider-thumb {
+  background: var(--bg-card, #ffffff);
+  border: 2px solid var(--accent, #2563eb);
+}
+
+html[data-theme-polarity="light"] .ts-slider-value {
+  background: var(--bg-card, #ffffff);
+  border-color: var(--border, #d0d9e6);
+}
+
+/* ---- Calculator & Compare Hairlines & Meters on Light Themes ------------- */
+html[data-theme-polarity="light"] .calc-verdict-banner,
+html[data-theme-polarity="light"] .calc-meter-track,
+html[data-theme-polarity="light"] .calc-ratio-bar,
+html[data-theme-polarity="light"] .calc-summary-notes,
+html[data-theme-polarity="light"] .calc-side-head,
+html[data-theme-polarity="light"] .calc-result-row,
+html[data-theme-polarity="light"] .calc-side-footer,
+html[data-theme-polarity="light"] .cmp-rail-track,
+html[data-theme-polarity="light"] .cmp-minmax-row,
+html[data-theme-polarity="light"] .afford-bar {
+  border-color: rgba(15, 23, 42, 0.12);
+}
+
+html[data-theme-polarity="light"] .calc-meter-track,
+html[data-theme-polarity="light"] .calc-ratio-bar,
+html[data-theme-polarity="light"] .cmp-rail-track,
+html[data-theme-polarity="light"] .afford-bar,
+html[data-theme-polarity="light"] .ach-bar {
+  background: rgba(15, 23, 42, 0.1);
+}
+
+html[data-theme-polarity="light"] .calc-qty-btn:hover:not(:disabled) {
+  background: rgba(15, 23, 42, 0.08);
+  color: var(--text, #101522);
+}
+
+html[data-theme-polarity="light"] .calc-verdict-badge.fair {
+  background: color-mix(in srgb, var(--accent, #2563eb) 14%, transparent);
+  color: var(--accent, #1d4ed8);
+  border-color: color-mix(in srgb, var(--accent, #2563eb) 38%, transparent);
+}
+
+html[data-theme-polarity="light"] .calc-verdict-badge.win {
+  background: rgba(22, 163, 74, 0.14);
+  color: #15803d;
+  border-color: rgba(22, 163, 74, 0.35);
+}
+
+html[data-theme-polarity="light"] .calc-verdict-badge.lose {
+  background: rgba(220, 38, 38, 0.13);
+  color: #b91c1c;
+  border-color: rgba(220, 38, 38, 0.35);
+}
+
+html[data-theme-polarity="light"] .calc-empty-tray,
+html[data-theme-polarity="light"] .cmp-empty-slot {
+  border-style: dashed;
+  border-color: rgba(15, 23, 42, 0.22);
+}
+
+html[data-theme-polarity="light"] .kv-table th,
+html[data-theme-polarity="light"] .kv-table td,
+html[data-theme-polarity="light"] .data-table th,
+html[data-theme-polarity="light"] .data-table td {
+  border-color: rgba(15, 23, 42, 0.1);
+}
+
+html[data-theme-polarity="light"] .uv-card-foot-rule {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(15, 23, 42, 0.14) 10%,
+    rgba(15, 23, 42, 0.14) 90%,
+    transparent 100%
+  );
+}
+
+html[data-theme-polarity="light"] .data-table th {
+  background: rgba(15, 23, 42, 0.04);
+  color: var(--text-dim, #475569);
+}
+
+html[data-theme-polarity="light"] .dd-button-icon,
+html[data-theme-polarity="light"] .dd-option-icon {
+  background: var(--bg, #f2f5fa);
+  border-color: var(--border, #d0d9e6);
+}
+
+html[data-theme-polarity="light"] .page-intro-eyebrow {
+  background: color-mix(in srgb, var(--accent, #2563eb) 10%, var(--bg-elevated, #ffffff));
+  border-color: color-mix(in srgb, var(--accent, #2563eb) 28%, var(--border, #d0d9e6));
+  color: var(--text, #101522);
+}
+
+html[data-theme-polarity="light"] .shader-linear-wash,
+html[data-theme-polarity="light"] .shader-backdrop.variant-alt .shader-linear-wash {
+  background: linear-gradient(
+    112deg,
+    color-mix(in srgb, var(--bg-card, #ffffff) 94%, transparent) 0%,
+    color-mix(in srgb, var(--bg-card, #ffffff) 78%, transparent) 42%,
+    color-mix(in srgb, var(--section-accent, var(--accent, #2563eb)) 11%, var(--bg-elevated, #ffffff)) 100%
+  );
+}
+
+html[data-theme-polarity="light"] .theme-quick-row {
+  background: color-mix(in srgb, var(--bg, #f2f5fa) 70%, var(--bg-card, #ffffff));
+  border-color: rgba(15, 23, 42, 0.16);
+}
+
+html[data-theme-polarity="light"] .accent-swatch {
+  border-color: rgba(15, 23, 42, 0.22);
+}
+
+html[data-theme-polarity="light"] .accent-swatch.active {
+  box-shadow: 0 0 0 2px var(--bg-card, #ffffff), 0 0 0 4px var(--text, #101522);
+}
+
+html[data-surface-style="glass"][data-theme-polarity="light"] .card,
+html[data-surface-style="glass"][data-theme-polarity="light"] .entity-card,
+html[data-surface-style="glass"][data-theme-polarity="light"] .unit-card,
+html[data-surface-style="glass"][data-theme-polarity="light"] .uv-card,
+html[data-surface-style="glass"][data-theme-polarity="light"] .arch-stage-card,
+html[data-surface-style="glass"][data-theme-polarity="light"] .theme-section-card,
+html[data-surface-style="glass"][data-theme-polarity="light"] .theme-slider-item,
+html[data-surface-style="glass"][data-theme-polarity="light"] .ts-hero,
+html[data-surface-style="glass"][data-theme-polarity="light"] .page-intro,
+html[data-surface-style="glass"][data-theme-polarity="light"] .hub-tier-card,
+html[data-surface-style="glass"][data-theme-polarity="light"] .wiki-portal-tile,
+html[data-surface-style="glass"][data-theme-polarity="light"] .wiki-browse-tile,
+html[data-surface-style="glass"][data-theme-polarity="light"] .calc-page-head,
+html[data-surface-style="glass"][data-theme-polarity="light"] .calc-side,
+html[data-surface-style="glass"][data-theme-polarity="light"] .calc-verdict-col,
+html[data-surface-style="glass"][data-theme-polarity="light"] .calc-entry,
+html[data-surface-style="glass"][data-theme-polarity="light"] .calc-history-card,
+html[data-surface-style="glass"][data-theme-polarity="light"] .mg-card,
+html[data-surface-style="glass"][data-theme-polarity="light"] .mg-panel,
+html[data-surface-style="glass"][data-theme-polarity="light"] .bk-panel,
+html[data-surface-style="glass"][data-theme-polarity="light"] .cmp-panel,
+html[data-surface-style="glass"][data-theme-polarity="light"] .vud-panel,
+html[data-surface-style="glass"][data-theme-polarity="light"] .uv-stat-rows.uv-pillow,
+html[data-surface-style="glass"][data-theme-polarity="light"] .footer-card,
+html[data-surface-style="glass"][data-theme-polarity="light"] .rarity-list-header {
+  box-shadow: 0 12px 32px -12px rgba(15, 23, 42, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.85) !important;
+}
+
+html[data-theme-polarity="light"] .ts-quick-accents .swatch {
+  border-color: rgba(15, 23, 42, 0.22);
+}
+
+html[data-theme-polarity="light"] .wiki-hero-title,
+html[data-theme-polarity="light"] .wiki-portal-tile-title,
+html[data-theme-polarity="light"] .wiki-portal-tile-arrow {
+  color: var(--text, #101522);
+}
+
+html[data-theme-polarity="light"] .wiki-hero-sub,
+html[data-theme-polarity="light"] .wiki-portal-tile-sub {
+  color: var(--text-dim, #475569);
+}
+
+html[data-theme-polarity="light"] .wiki-hero-btn.primary {
+  color: var(--accent-inverse, #ffffff);
+}
+
+html[data-theme-polarity="light"] .wiki-section-art {
+  background: color-mix(in srgb, var(--accent, #2563eb) 12%, var(--bg, #f2f5fa));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent, #2563eb) 32%, transparent);
+}
+
+/* ---- Unit Discovery Vault (UnitExplorer) on Light Themes ----------------- */
+html[data-theme-polarity="light"] .ue-header {
+  background: linear-gradient(180deg, rgba(15, 23, 42, 0.03) 0%, rgba(15, 23, 42, 0.01) 100%);
+  border-bottom-color: var(--border, #d0d9e6);
+}
+
+html[data-theme-polarity="light"] .ue-search-box {
+  background: var(--bg, #f2f5fa);
+  border-color: var(--border, #d0d9e6);
+  color: var(--text, #101522);
+  box-shadow: inset 0 1px 3px rgba(15, 23, 42, 0.08);
+}
+
+html[data-theme-polarity="light"] .ue-search-input {
+  color: var(--text, #101522);
+}
+
+html[data-theme-polarity="light"] .ue-search-input::placeholder {
+  color: var(--text-faint, #64748b);
+}
+
+html[data-theme-polarity="light"] .ue-auto-btn,
+html[data-theme-polarity="light"] .ue-reroll-top,
+html[data-theme-polarity="light"] .ue-wing-card,
+html[data-theme-polarity="light"] .ue-role-pill,
+html[data-theme-polarity="light"] .ue-dice-btn {
+  background: color-mix(in srgb, var(--bg, #f2f5fa) 62%, var(--bg-card, #ffffff));
+  border-color: var(--border, #d0d9e6);
+  color: var(--text, #101522);
+}
+
+html[data-theme-polarity="light"] .ue-center-vault {
+  background:
+    radial-gradient(70% 95% at 18% 50%, color-mix(in srgb, var(--matrix-accent, var(--accent, #2563eb)) 12%, transparent), transparent 72%),
+    var(--bg-card, #ffffff);
+  border-color: color-mix(in srgb, var(--matrix-accent, var(--accent, #2563eb)) 36%, var(--border, #d0d9e6));
+  box-shadow: 0 14px 34px rgba(15, 23, 42, 0.09), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+}
+
+html[data-theme-polarity="light"] .ue-telemetry-cell {
+  background: color-mix(in srgb, var(--bg, #f2f5fa) 72%, var(--bg-card, #ffffff));
+  border-color: var(--border, #d0d9e6);
+}
+
+html[data-theme-polarity="light"] .ue-telemetry-cell.primary {
+  background: color-mix(in srgb, var(--matrix-accent, var(--accent, #2563eb)) 9%, var(--bg-card, #ffffff));
+  border-color: color-mix(in srgb, var(--matrix-accent, var(--accent, #2563eb)) 34%, var(--border, #d0d9e6));
+}
+
+html[data-theme-polarity="light"] .ue-vault-ring.outer {
+  border-color: color-mix(in srgb, var(--matrix-accent, var(--accent, #2563eb)) 38%, rgba(15, 23, 42, 0.14));
+}
+
+html[data-theme-polarity="light"] .ue-vault-ring.inner {
+  border-color: color-mix(in srgb, var(--matrix-accent, var(--accent, #2563eb)) 24%, rgba(15, 23, 42, 0.1));
+}
+
+html[data-theme-polarity="light"] .unit-icon-squircle {
+  background: radial-gradient(circle at 50% 0%, rgba(255, 255, 255, 0.95), color-mix(in srgb, var(--bg, #f2f5fa) 84%, #dbe4f3) 82%);
+  border-color: var(--border, #d0d9e6);
+  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+html[data-theme-polarity="light"] .unit-icon-fallback {
+  background: radial-gradient(circle at 50% 0%, rgba(255, 255, 255, 0.95), color-mix(in srgb, var(--bg, #f2f5fa) 84%, #dbe4f3) 82%);
+  color: var(--text, #101522);
+}
+
+

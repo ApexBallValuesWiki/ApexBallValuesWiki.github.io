@@ -4,6 +4,7 @@ import {
   getAdminCredentials,
   saveAdminSessionToken,
   getAdminSessionToken,
+  getAdminRole,
   clearAdminCredentials,
   hasAdminAuth,
 } from './adminSession';
@@ -36,6 +37,13 @@ describe('editor credentials', () => {
     expect(localStorage.getItem('apex-admin-email-v1')).toBeNull();
     expect(sessionStorage.getItem('apex-admin-passcode-v1')).toBe('new-secret');
     expect(getAdminCredentials()).toEqual({ email: 'editor@example.com', passcode: 'new-secret' });
+  });
+
+  it('resolves the signed-in role from the checked-in roster', () => {
+    saveAdminCredentials('BananaTempest25@gmail.com', 'secret');
+    expect(getAdminRole()).toBe('admin');
+    clearAdminCredentials();
+    expect(getAdminRole()).toBeNull();
   });
 
   it('drops the plaintext passcode once a signed session exists', () => {
