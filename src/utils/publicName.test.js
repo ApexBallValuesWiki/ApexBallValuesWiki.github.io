@@ -21,7 +21,7 @@ describe('public update byline', () => {
   });
 
   it('formats "Updated by X | Yh ago" and keeps a safe fallback', () => {
-    expect(updatedByline({ updatedByName: 'Marshadow' }, '2026-11-12T00:00:00Z', '3h ago')).toBe('Updated by Marshadow | 3h ago');
+    expect(updatedByline({ updatedByName: 'Knwasdo' }, '2026-11-12T00:00:00Z', '3h ago')).toBe('Updated by Knwasdo | 3h ago');
     expect(updatedByline({}, '2026-11-12T00:00:00Z', '3h ago')).toBe('Updated 3h ago');
     expect(updatedByline({ updatedByName: 'JustABacon' }, '2026-11-12T00:00:00Z', '2h ago', { label: 'Last updated' })).toBe('Last updated by JustABacon | 2h ago');
     expect(updatedByline({ updatedByName: 'X' }, null, '3h ago')).toBeNull();

@@ -1,0 +1,108 @@
+/* ItemFamilyEditor.css — the Artifact / Gamepass / Consumable / Currency / Item
+   editors. Layout reuses the admin's own two-pane classes; only the small
+   family-specific bits live here. */
+
+.itf-blurb {
+  margin: 2px 0 6px;
+  font-size: 0.78rem;
+  line-height: 1.5;
+  color: var(--text-faint);
+  max-width: 62ch;
+}
+
+.itf-empty {
+  margin: 10px 2px;
+  font-size: 0.75rem;
+  color: var(--text-faint);
+}
+
+.itf-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.itf-buttons {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.itf-link {
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: color-mix(in srgb, var(--itf-accent, #59d1ff) 78%, white);
+  text-decoration: none;
+  border-bottom: 1px dotted currentColor;
+}
+
+.itf-link:hover {
+  color: #fff;
+}
+
+/* The picker list scrolls; the editor pane keeps its own scroll (admin default). */
+.itf .admin-unit-list {
+  max-height: 46vh;
+  overflow: auto;
+}
+
+.itf .admin-unit.active {
+  border-color: color-mix(in srgb, var(--itf-accent, #59d1ff) 46%, transparent);
+}
+
+/* Artwork upload (rev 8) — the "Artwork URL" text box is gone; this is the same
+   drag-and-drop zone the unit / crate / map / skin editors use. */
+/* NOTE: .admin-upload-zone had no rule anywhere in the stylesheet, so in the
+   other editors it collapses to an inline row. Here it is a real drop target. */
+.itf .admin-upload-zone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 20px 18px;
+  margin-bottom: 16px;
+  border: 1px dashed rgba(255, 255, 255, 0.18);
+  border-radius: var(--radius, 16px);
+  background:
+    radial-gradient(120% 140% at 50% 0%, color-mix(in srgb, var(--itf-accent, #59d1ff) 10%, transparent), transparent 62%),
+    rgba(255, 255, 255, 0.02);
+  text-align: center;
+  transition: border-color 160ms ease, background-color 160ms ease;
+}
+
+.itf .admin-upload-zone.dragging {
+  border-color: color-mix(in srgb, var(--itf-accent, #59d1ff) 70%, transparent);
+  background-color: color-mix(in srgb, var(--itf-accent, #59d1ff) 10%, transparent);
+}
+
+.itf .admin-upload-zone > strong {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--text-faint);
+}
+
+.itf .admin-image-preview {
+  max-height: 180px;
+  object-fit: contain;
+}
+
+.itf-clear-image {
+  margin-top: 6px;
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+  padding: 4px 10px;
+  color: var(--text-faint);
+  cursor: pointer;
+}
+
+.itf-clear-image:hover {
+  color: #fff;
+  border-color: rgba(255, 255, 255, 0.34);
+}

@@ -106,7 +106,7 @@ const SHINY_OC_ORDER = [
 
 export function shinyOCRank(unit, ranks = null) {
   const haystack = `${norm(unit?.name)}|${norm(unit?.slug)}`;
-  // Owner + Hellfire can reorder this list from the admin panel. A saved rank
+  // The Apex owner can reorder this list from the admin panel. A saved rank
   // is either a single name or an array of names tied at the same position.
   if (Array.isArray(ranks) && ranks.length) {
     for (let i = 0; i < ranks.length; i += 1) {

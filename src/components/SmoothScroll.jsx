@@ -63,6 +63,7 @@ export default function SmoothScroll({ children }) {
   const wantsSmooth = desktop && canAnimate && ux.smoothScroll !== false;
   const scrollState = wantsSmooth ? 'lenis' : (desktop && canAnimate ? 'native' : 'off');
   const scrollEase = clamp(ux.scrollEase, 0.6, 1.5, 1);
+  const effectiveSpeed = speed > 0 ? clamp(speed, 0.4, 1.5, 1) : 1;
 
   // Diagnostics + CSS hooks. Written before the controller is created so a
   // browser probe can tell exactly which path this PC is using.
@@ -75,13 +76,12 @@ export default function SmoothScroll({ children }) {
   useEffect(() => {
     if (!wantsSmooth) return undefined;
     const lenis = new Lenis({
-      // Higher ease = a longer, softer glide with slightly smaller wheel
-      // steps. Both values are bounded so no setting can feel broken.
-      duration: clamp(1.15 / scrollEase, 0.7, 1.9, 1.15),
+      // Higher ease = a longer, softer glide; animation speed scales glide duration smoothly.
+      duration: clamp(0.95 / (scrollEase * effectiveSpeed), 0.48, 1.65, 0.95),
       easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
       smoothWheel: true,
       syncTouch: false,
-      wheelMultiplier: clamp(0.94 / scrollEase, 0.62, 1.3, 0.94),
+      wheelMultiplier: clamp(0.96 / scrollEase, 0.65, 1.3, 0.96),
       allowNestedScroll: true,
       anchors: { offset: -70 },
       stopInertiaOnNavigate: true,
@@ -89,38 +89,117 @@ export default function SmoothScroll({ children }) {
     });
     lenisRef.current = lenis;
     window.__apexLenis = lenis;
-    let rafId;
-    const raf = (time) => { lenis.raf(time); rafId = requestAnimationFrame(raf); };
-    rafId = requestAnimationFrame(raf);
+
+    // Demand-driven ticker: sleep completely at rest so idle pages execute zero
+    // RAF frames, and guard against re-entrant wake() calls inside lenis.raf()
+    // so exactly ONE animation frame callback is ever scheduled at a time.
+    let rafId = 0;
+    let inTick = false;
+    let lastActiveAt = performance.now();
+    const stopRaf = () => {
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    };
+    const schedule = () => {
+      if (!rafId && !document.hidden) {
+        rafId = requestAnimationFrame(raf);
+      }
+    };
+    const wake = () => {
+      lastActiveAt = performance.now();
+      if (!inTick) schedule();
+    };
+    const onNativeScroll = () => {
+      if (!lenis.isScrolling) wake();
+    };
+    const raf = (time) => {
+      rafId = 0;
+      inTick = true;
+      try {
+        // Clamp stale Lenis clock after sleeping at rest so the first frame
+        // after an idle pause eases smoothly (~16.7ms step) instead of jumping
+        // straight to the target in a single huge delta.
+        if (lenis.time && (time - lenis.time) > 64) {
+          lenis.time = time - 16.7;
+        }
+        lenis.raf(time);
+      } finally {
+        inTick = false;
+      }
+      const stillMoving = Boolean(lenis.isScrolling) || Math.abs(lenis.velocity || 0) > 0.01;
+      if (!document.hidden && (stillMoving || (time - lastActiveAt) < 120)) {
+        schedule();
+      }
+    };
+
+    const origScrollTo = lenis.scrollTo.bind(lenis);
+    lenis.scrollTo = (...args) => {
+      wake();
+      return origScrollTo(...args);
+    };
+
+    const onScrollKey = (event) => {
+      if (event.key === 'PageDown' || event.key === 'PageUp' || event.key === 'Home' || event.key === 'End' || event.key === 'ArrowDown' || event.key === 'ArrowUp' || event.key === ' ') {
+        wake();
+      }
+    };
+    const onVisibility = () => {
+      if (document.hidden) stopRaf();
+    };
+
+    window.addEventListener('wheel', wake, { passive: true });
+    window.addEventListener('touchstart', wake, { passive: true });
+    window.addEventListener('pointerdown', wake, { passive: true });
+    window.addEventListener('scroll', onNativeScroll, { passive: true });
+    window.addEventListener('keydown', onScrollKey, { passive: true });
+    document.addEventListener('visibilitychange', onVisibility);
+
     return () => {
-      cancelAnimationFrame(rafId);
+      stopRaf();
+      window.removeEventListener('wheel', wake);
+      window.removeEventListener('touchstart', wake);
+      window.removeEventListener('pointerdown', wake);
+      window.removeEventListener('scroll', onNativeScroll);
+      window.removeEventListener('keydown', onScrollKey);
+      document.removeEventListener('visibilitychange', onVisibility);
       lenis.destroy();
       lenisRef.current = null;
       if (window.__apexLenis === lenis) delete window.__apexLenis;
     };
-  }, [wantsSmooth, scrollEase]);
+  }, [wantsSmooth, scrollEase, effectiveSpeed]);
 
   useEffect(() => {
     const lenis = lenisRef.current;
     if (!lenis) return undefined;
-    lenis.scrollTo(0, { immediate: true });
+    if (!location.hash) {
+      lenis.scrollTo(0, { immediate: true });
+    }
     const timer = setTimeout(() => lenis.resize(), 140);
     return () => clearTimeout(timer);
-  }, [location.pathname]);
+  }, [location.pathname, location.hash]);
 
   // Cursor glow is deliberately very faint, and inactive for touch/reduced motion.
+  const showGlow = finePointer && canAnimate && Number(ux.cursorGlow) > 0;
   useEffect(() => {
     const glow = glowRef.current;
-    if (!glow || !finePointer || !canAnimate) return undefined;
+    if (!glow || !showGlow) return undefined;
     let frame = 0; let targetX = 0; let targetY = 0; let x = 0; let y = 0;
     let initialized = false; let lastTime = 0;
+    let halfSize = (Number(ux.cursorGlowSize) || glow.offsetWidth || 280) * 0.5;
+    const syncSize = (event) => {
+      const nextSize = Number(event?.detail?.cursorGlowSize);
+      if (Number.isFinite(nextSize) && nextSize > 0) halfSize = nextSize * 0.5;
+      else halfSize = (glow.offsetWidth || 280) * 0.5;
+    };
     function update(time) {
       const dt = lastTime ? Math.min(40, time - lastTime) : 16.7;
       lastTime = time;
       const easing = 1 - Math.exp(-dt / 105);
       x += (targetX - x) * easing; y += (targetY - y) * easing;
-      glow.style.transform = `translate3d(${(x - 150).toFixed(1)}px, ${(y - 150).toFixed(1)}px, 0)`;
-      if (Math.abs(targetX - x) > 0.4 || Math.abs(targetY - y) > 0.4) frame = requestAnimationFrame(update);
+      glow.style.transform = `translate3d(${(x - halfSize).toFixed(1)}px, ${(y - halfSize).toFixed(1)}px, 0)`;
+      if (Math.abs(targetX - x) > 0.5 || Math.abs(targetY - y) > 0.5) frame = requestAnimationFrame(update);
       else { frame = 0; lastTime = 0; }
     }
     function move(e) {
@@ -129,8 +208,13 @@ export default function SmoothScroll({ children }) {
       if (!frame) frame = requestAnimationFrame(update);
     }
     window.addEventListener('pointermove', move, { passive: true });
-    return () => { if (frame) cancelAnimationFrame(frame); window.removeEventListener('pointermove', move); };
-  }, [finePointer, canAnimate]);
+    window.addEventListener('apex-ux-updated', syncSize);
+    return () => {
+      if (frame) cancelAnimationFrame(frame);
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('apex-ux-updated', syncSize);
+    };
+  }, [showGlow, ux.cursorGlowSize]);
 
-  return <><div ref={glowRef} className="apex-cursor-glow" aria-hidden="true" />{children}</>;
+  return <>{showGlow && <div ref={glowRef} className="apex-cursor-glow" aria-hidden="true" />}{children}</>;
 }

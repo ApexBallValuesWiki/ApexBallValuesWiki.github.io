@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { clearApexLocalData, openPrivacyChoices } from '../utils/privacyChoices';
 import { OPERATOR, LAST_UPDATED } from '../data/operator';
 import './Legal.css';
+import KineticText from '../components/KineticText';
 
 const External = ({ href, children }) => <a href={href} target="_blank" rel="noopener noreferrer">{children} ↗</a>;
 // Re-export keeps the other legal pages' existing imports working.
@@ -20,7 +21,7 @@ export default function Privacy() {
     <main className="legal-page">
       <header className="legal-header">
         <p className="legal-kicker">APEX WIKI &amp; VALUES</p>
-        <h1>Privacy policy</h1>
+        <KineticText as="h1" text="Privacy policy" />
         <p className="legal-lead">What this site collects, why, who is responsible, and how to exercise your rights.</p>
         <p className="legal-updated">Last updated {LAST_UPDATED}</p>
       </header>
@@ -38,23 +39,23 @@ export default function Privacy() {
 
       <section id="data" className="legal-section">
         <h2>2. What we collect</h2>
-        <p><strong>From public visitors: no personal data is collected by this site.</strong> There are no accounts, no sign-up, no contact form with free text, no analytics, no advertising identifiers, and no third-party fonts, images or time services. The optional on-device statistics feature is <strong>off by default</strong> and, if enabled, stays in your browser only.</p>
-        <p>Unit images, fonts, stylesheets and scripts are served from this site’s own hosting. Links to Roblox, Discord, YouTube and other sites are ordinary hyperlinks: they load only when you choose to open them, and those services have their own policies.</p>
+        <p><strong>APEX does not require public visitors to create accounts or submit personal details.</strong> It does not operate analytics or visitor profiles. Optional on-device visit statistics are off by default and stay in your browser. AdsTerra requests may load automatically on eligible content routes; the provider may receive ordinary network and device/browser information needed to return an ad, under its own policies.</p>
+        <p>Site images, fonts, stylesheets and scripts are served from this site’s hosting. Links to Roblox, Discord, YouTube and other sites load only when you choose to open them, and those services have their own policies.</p>
         <p><strong>From editors:</strong> the small team that maintains values uses an email address and a secret passcode held in Cloudflare KV. Editor sessions are short-lived and scoped to the browser tab. Editor identifiers are stripped from all publicly served data.</p>
       </section>
 
       <section id="services" className="legal-section">
         <h2>3. Hosting and service providers</h2>
         <p>The site is hosted on GitHub Pages. The shared values and WIKI database is served by a Cloudflare Worker with a KV namespace. When your browser loads any page, those providers necessarily receive ordinary network information such as IP address, request time, user agent and the requested resource, and apply their own security and log-retention practices.</p>
-        <p>The site does not send personal data to any advertising, analytics, profiling, or data-broker service. It does not use WorldTimeAPI, TimeAPI.io, Google Fonts, Supabase-hosted images, or any other third-party asset host.</p>
+        <p>APEX does not operate analytics, profiling or data-broker services. AdsTerra provides display ads that may load automatically on eligible content routes; the provider may process information accompanying an ad request according to its own policies. The site does not use WorldTimeAPI, TimeAPI.io, Google Fonts, or third-party image hosts.</p>
         <p>One shared database serves both the public site and the Test Realm, so a value published by an editor on the Test Realm appears for production visitors. That database contains game values, unit descriptions and structured, non-identifying issue reports — not visitor profiles.</p>
       </section>
 
       <section id="storage" className="legal-section">
         <h2>4. Cookies, consent and on-device storage</h2>
-        <p>The site sets <strong>no advertising or tracking cookies</strong>. It uses browser storage and a service-worker cache for essential purposes only: your chosen appearance and accessibility settings, offline assets, and game/achievement progress. These are necessary to run the site as you configured it and do not require consent.</p>
-        <p>Optional on-device visit and search statistics are offered separately and are off until you opt in through the consent banner. Rejecting removes optional usage and recent-search history while keeping game progress. You can change your choice at any time via “Privacy choices” in the footer.</p>
-        <p>We do not sell or share personal data, and we do not use data for automated decision-making or profiling.</p>
+        <p>Essential browser storage and the service-worker cache support your appearance and accessibility settings, offline assets, and game/achievement progress. Optional visit and search statistics are off until you opt in and stay on your device.</p>
+        <p>AdsTerra scripts or frames may load automatically on eligible content routes. This site’s Privacy choices panel controls optional on-device statistics only; it does not turn ads off. The provider may use or process information or storage according to its own policies. Browser settings may offer additional controls, but this site cannot recall a request already sent or erase records held by a third party.</p>
+        <p>APEX does not operate visitor analytics or profiling. We do not sell a visitor profile because we do not create one. See the advertising section below for details about the separate ad service.</p>
         <div className="legal-actions">
           <button type="button" onClick={openPrivacyChoices}>Change privacy choices</button>
           <button type="button" onClick={clearLocal}>Clear this app’s local data</button>
@@ -65,22 +66,15 @@ export default function Privacy() {
 
       <section id="ads" className="legal-section">
         <h2>5. Advertising</h2>
-        <p><strong>Advertising is disabled in this build on both the public site and the Test Realm.</strong> No AdSense tag, advertising cookie, or advertising request is loaded. The Test Realm can never serve ads.</p>
-        <p>If advertising is enabled after approval, the advertising partner will be <strong>Google AdSense</strong> (publisher <code>pub-2832011907708910</code>, as declared in <code>ads.txt</code>). Google and its partners may then use cookies, IP addresses or similar identifiers to deliver, measure and personalise ads, and may combine visits to this and other sites.</p>
-        <p>That will only happen after a <strong>Google-certified consent platform</strong> is in place — Google's own free "Privacy &amp; messaging" CMP, not a paid third-party service — after the applicable child-safety settings are configured, and only for visitors who have opted in. The site requests <strong>non-personalised ads by default</strong> and never targets personalised advertising at children. You can withdraw or change consent at any time through the Google consent message and through "Privacy choices" in the footer.</p>
-        <ul>
-          <li><External href="https://business.safety.google/privacy/">How Google uses data from partner sites</External></li>
-          <li><External href="https://myadcenter.google.com/">Google My Ad Center</External> and <External href="https://www.aboutads.info/choices/">aboutads.info choices</External></li>
-          <li><External href="https://policies.google.com/technologies/partner-sites">Google's partner-site technologies</External> — the complete list of advertising partners and their privacy links.</li>
-          <li><Link to="/cookies">Cookie notice</Link> — how consent and storage work on this site.</li>
-        </ul>
-        <p>An <code>ads.txt</code> file is present for publisher verification; its presence does not enable ads. See <Link to="/about">About this site</Link> for how the site is funded.</p>
+        <p><strong>AdsTerra</strong> placements load automatically on allow-listed content routes on the public site (<code>apexballvalueswiki.github.io</code>) and Test Realm (<code>zenithvalues.github.io</code>) when live maintenance status is confirmed clear. The native format loads a provider script in the page; banner formats use sandboxed frames. Ads are excluded from legal, contact, theme-editor, and admin routes. The Privacy choices panel does not control advertising.</p>
+        <p>AdsTerra is a third-party provider; review its own privacy terms for details of its processing. APEX does not operate a consent-management platform for advertising. The provider may receive request/device information when an ad loads, under its own policies.</p>
+        <p>See <Link to="/about">About this site</Link> and the <Link to="/cookies">Cookie notice</Link> for more detail.</p>
       </section>
 
       <section id="children" className="legal-section">
         <h2>6. Children and families</h2>
-        <p>This site is for a mixed-age audience that includes children and teenagers. We designed it so that children can use it without giving us personal data: no accounts, no free-text submissions, no behavioural advertising, no third-party asset hosts, and no optional statistics before consent.</p>
-        <p>Because no personal information is collected from public visitors, no parental-consent or age-verification flow is required for ordinary browsing. A parent or guardian should still help a child with privacy choices and with external links to Roblox, Discord and YouTube. Parents or guardians may request access to, correction of, or deletion of any information they believe was submitted, using the contact above.</p>
+        <p>This site is for a mixed-age audience that includes children and teenagers. Public browsing needs no account or free-text submission. Optional statistics are off by default, but AdsTerra ads may load automatically on eligible routes. The site does not perform age verification; a parent or guardian should review the provider’s own policies and help a child with external links to Roblox, Discord and YouTube.</p>
+        <p>AdsTerra is a third-party service, and its handling or targeting practices are governed by its own policies; APEX cannot control what the provider does with a request after it is sent. Parents or guardians may contact us about information they believe was submitted, using the private address above.</p>
         <p>We comply with Brazil’s LGPD (including Article 14 and the ECA Digital rules on the best interests of children and adolescents), the U.S. COPPA Rule, and applicable U.S. state privacy laws. We do not knowingly collect personal information from a child under 13 (U.S.) or a child under 12 (Brazil). If you believe such information was sent to us, contact us and we will delete it.</p>
       </section>
 
@@ -91,7 +85,7 @@ export default function Privacy() {
 
       <section id="transfers" className="legal-section">
         <h2>8. International transfers</h2>
-        <p>GitHub and Cloudflare may process network information in countries other than yours, including the United States, under their own contractual and legal safeguards. We do not transfer visitor profiles because we do not create any.</p>
+        <p>GitHub and Cloudflare may process network information in countries other than yours, including the United States, under their own policies and safeguards. AdsTerra may also process information from an ad request under its own terms. APEX does not create visitor profiles or control the providers’ subsequent processing.</p>
       </section>
 
       <section id="rights" className="legal-section">

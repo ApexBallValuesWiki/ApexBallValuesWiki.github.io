@@ -11,4 +11,4 @@ export const OPERATOR = {
   sla: '15 days',
 };
 
-export const LAST_UPDATED = 'November 2, 2026';
+export const LAST_UPDATED = 'November 16, 2026';

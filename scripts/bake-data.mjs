@@ -188,4 +188,8 @@ async function main() {
   }
 }
 
-main();
+if (process.env.APEX_SKIP_KV_BAKE === '1') {
+  console.log('⏭️ Skipping live KV bake; keeping the reviewed public/overrides/staticOverrides.json snapshot.');
+} else {
+  main();
+}

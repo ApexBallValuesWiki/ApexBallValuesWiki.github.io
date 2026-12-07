@@ -2,19 +2,26 @@
   position: fixed;
   right: 18px;
   bottom: calc(env(safe-area-inset-bottom) + 66px);
-  z-index: 85;
+  z-index: var(--z-fab, 88);
   width: 42px;
   height: 42px;
   border-radius: 50%;
   border: 1px solid rgba(255, 255, 255, 0.24);
-  background: rgba(12, 12, 16, 0.92);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  background: rgba(12, 12, 16, 0.95);
   color: var(--text);
   font-size: 1.05rem;
   font-weight: 900;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
   box-shadow: 0 12px 28px rgba(0, 0, 0, 0.7), var(--surface-refraction);
   animation: btt-in calc(0.22s / var(--theme-speed, 1)) var(--ease-out);
+}
+
+.back-to-top.is-dragging {
+  cursor: grabbing;
+  opacity: 0.92;
+  transform: scale(1.06);
 }
 
 .back-to-top:hover {

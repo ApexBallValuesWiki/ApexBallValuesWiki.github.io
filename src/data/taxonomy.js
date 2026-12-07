@@ -179,6 +179,23 @@ export const SKIN_CATEGORIES = [
   '???',
 ];
 
+// Skin tiers use a separate palette from unit rarities, so each card remains
+// visually identifiable while the Map/Skin catalogues are enabled.
+export const SKIN_RARITY_COLORS = {
+  Normie: '#C0C0C0',
+  Odd: '#4ADE80',
+  Rare: '#38BDF8',
+  Awesome: '#A855F7',
+  Legendary: '#FBBF24',
+  Mythic: '#FB7185',
+  Deluxe: '#22D3EE',
+  '???': '#FFFFFF',
+};
+
+export function getSkinRarityColor(category) {
+  return SKIN_RARITY_COLORS[category] || '#c084fc';
+}
+
 export const SKINS = {
   Normie: [
     'Alaballster',

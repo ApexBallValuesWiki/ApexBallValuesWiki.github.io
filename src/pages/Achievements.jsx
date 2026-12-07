@@ -35,7 +35,7 @@ export default function Achievements() {
   const categoryOrder = [...new Set(achievements.map((a) => a.category))];
 
   return (
-    <PageShell sidebarTitle="" navTree={[]}>
+    <PageShell sidebarTitle="" navTree={[]} showAds={false}>
       <PageIntro title="Achievements" cutoutVariant="king">
         <p>Track your progress across tiered challenges and unlock exclusive reward effects.</p>
         <div className="ach-summary">

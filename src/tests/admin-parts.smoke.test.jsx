@@ -2,7 +2,10 @@ import React from 'react';
 import { describe, it, expect } from 'vitest';
 import { renderToString } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
-import { AuthPanel, AdminMessage, UnitPicker } from '../components/admin/AdminParts';
+import { AuthPanel, AdminMessage, UnitPicker, AdminImageDrop } from '../components/admin/AdminParts';
+import AdminSkinsSection from '../components/admin/AdminSkinsSection';
+import AdminMaterialsSection from '../components/admin/AdminMaterialsSection';
+import DiscordBotStudio from '../components/admin/DiscordBotStudio';
 import ShortcutHelp from '../components/ShortcutHelp';
 import { DataProvider } from '../context/DataContext';
 
@@ -63,5 +66,31 @@ describe('admin parts smoke render', () => {
     const admin = renderToString(<ShortcutHelp open onClose={() => {}} isAdmin />);
     expect(admin).toContain('Admin panel');
     expect(admin).toContain('Ctrl+S');
+  });
+
+  it('renders standardized AdminImageDrop, AdminSkinsSection, and AdminMaterialsSection cleanly', () => {
+    expect(renderToString(<AdminImageDrop label="Drop artwork" />)).toContain('Drop artwork');
+    const skinsHtml = renderToString(<MemoryRouter><DataProvider><AdminSkinsSection /></DataProvider></MemoryRouter>);
+    expect(skinsHtml).toContain('admin-content-layout');
+    expect(skinsHtml).toContain('New Skin');
+    const materialsHtml = renderToString(
+      <MemoryRouter>
+        <DataProvider>
+          <AdminMaterialsSection
+            materialList={[{ slug: 'frost-key', name: 'Frost Key', documented: true }]}
+            materialForm={{ name: 'Frost Key', effect: '', description: '', obtainText: '', imageUrl: '' }}
+            setMaterialForm={() => {}}
+            setMaterialImageFile={() => {}}
+            setMaterialQuery={() => {}}
+            setMaterialSlug={() => {}}
+          />
+        </DataProvider>
+      </MemoryRouter>
+    );
+    expect(materialsHtml).toContain('Frost Key');
+    expect(materialsHtml).toContain('admin-upload-zone');
+    const botHtml = renderToString(<DiscordBotStudio />);
+    expect(botHtml).toContain('Discord Bot Dashboard');
+    expect(botHtml).toContain('Honeypot');
   });
 });

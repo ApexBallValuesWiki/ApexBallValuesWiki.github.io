@@ -1,4 +1,22 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" fill="#000000"/>
-  <path d="M32 12 L52 48 L12 48 Z" fill="#ffffff"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <linearGradient id="apex-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0a0e1a" />
+      <stop offset="100%" stop-color="#04050a" />
+    </linearGradient>
+    <linearGradient id="apex-crest" x1="0.2" y1="0" x2="0.8" y2="1">
+      <stop offset="0%" stop-color="#ffffff" />
+      <stop offset="55%" stop-color="#a5f3fc" />
+      <stop offset="100%" stop-color="#38bdf8" />
+    </linearGradient>
+    <radialGradient id="apex-core" cx="0.4" cy="0.35" r="0.65">
+      <stop offset="0%" stop-color="#ffffff" />
+      <stop offset="60%" stop-color="#38bdf8" />
+      <stop offset="100%" stop-color="#0284c7" />
+    </radialGradient>
+  </defs>
+  <rect width="64" height="64" rx="16" fill="url(#apex-bg)" />
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="none" stroke="rgba(56,189,248,0.45)" stroke-width="2" />
+  <path d="M32 10 51 50h-9.2l-3.6-8.4H25.8L22.2 50H13L32 10Zm0 14.5-4.3 10.7h8.6L32 24.5Z" fill="url(#apex-crest)" />
+  <circle cx="32" cy="31" r="4.2" fill="url(#apex-core)" stroke="#04050a" stroke-width="1.6" />
 </svg>

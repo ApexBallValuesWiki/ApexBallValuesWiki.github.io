@@ -16,7 +16,12 @@ import {
 
 const EVENT = 'apex-live-status';
 const CHANNEL_NAME = 'apex-live-status-sync';
-export const LIVE_POLL_MS = 60000;
+// rev 8: the site must follow the live database on its own — "I want the website
+// to autosync to live values". The consolidated /status probe is ~80 bytes, so a
+// 20s cadence costs nothing and a published value is visible within ~20s without
+// anyone refreshing. The multi-megabyte bundle is still only re-downloaded when
+// the version actually changes.
+export const LIVE_POLL_MS = 20000;
 const FIRST_WAIT_MS = 1200;
 const FETCH_TIMEOUT_MS = 8000;
 const OTHER_TAB_GRACE_MS = 5000;
@@ -29,6 +34,15 @@ let channel = null;
 let legacy = false;
 let lastReceivedAt = 0;
 let failures = 0;
+
+export const SELF_PUBLISH_EVENT = 'apex-self-publish';
+
+/** Called right after THIS tab publishes. Lets watchers (the stale-form
+ *  banner) re-baseline instead of shouting about our own new version. */
+export function announceSelfPublish(version) {
+  if (typeof window === 'undefined') return;
+  window.dispatchEvent(new CustomEvent(SELF_PUBLISH_EVENT, { detail: { version: version ?? null, at: Date.now() } }));
+}
 
 export function getLiveStatus() { return cached; }
 export function isLiveStatusLegacy() { return legacy; }
@@ -74,13 +88,8 @@ function normaliseStatus(data) {
     maintenance,
     announcements: Array.isArray(data.announcements) ? data.announcements : [],
     workerVersion: data.workerVersion || null,
+    announceV: typeof data.announceV === 'number' ? data.announceV : 0,
     time: data.time || Date.now(),
-    // Automatic exist counts ride in the SAME poll. An older worker simply
-    // has no existV and the exist-count store stays empty.
-    existV: typeof data.existV === 'number' ? data.existV : null,
-    existAt: data.existAt || null,
-    existSource: data.existSource || null,
-    existUnits: typeof data.existUnits === 'number' ? data.existUnits : 0,
   };
 }
 
@@ -115,10 +124,6 @@ export function refreshLiveStatus() {
         announcements,
         workerVersion: null,
         time: Date.now(),
-        existV: null,
-        existAt: null,
-        existSource: null,
-        existUnits: 0,
       };
     }
     failures = status ? 0 : failures + 1;
@@ -149,7 +154,7 @@ function onOnline() {
 // ---- INSTANT LIVE UPDATES ---------------------------------------------------
 // One long-poll connection replaces the "wait up to 60s" behaviour. When the
 // worker sees a new version it answers immediately, we refresh /status and
-// every subscriber (DataContext, announcements, exist counts) updates in place.
+// every subscriber (DataContext, announcements) updates in place.
 // Nothing reloads the page. BroadcastChannel already mirrors it to other tabs
 // of the same browser instantly.
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -168,10 +173,15 @@ function startFastFallback() {
 async function instantLoop() {
   while (instantActive && typeof window !== 'undefined') {
     if (document.visibilityState === 'hidden') { await sleep(1000); continue; }
-    const since = Number(getLiveStatus()?.v) || 0;
+    const status = getLiveStatus();
+    const since = Number(status?.v) || 0;
+    // Announcements do NOT bump the overrides version (that would force every
+    // visitor to re-download the whole database for one banner), so the
+    // long-poll also compares a tiny announcement revision.
+    const sinceA = Number(status?.announceV) || 0;
     instantAbort = typeof AbortController !== 'undefined' ? new AbortController() : null;
     try {
-      const response = await fetch(`${APEX_KV_URL}/overrides/wait?since=${since}`, {
+      const response = await fetch(`${APEX_KV_URL}/overrides/wait?since=${since}&sinceA=${sinceA}`, {
         cache: 'no-store',
         ...(instantAbort ? { signal: instantAbort.signal } : {}),
       });
@@ -179,7 +189,9 @@ async function instantLoop() {
       if (!response.ok) { await sleep(3000); }
       else {
         const data = await response.json().catch(() => null);
-        if (data?.changed && Number(data.v) > since) {
+        const versionChanged = Boolean(data?.changed) && Number(data.v) > since;
+        const announceChanged = Boolean(data?.changedA) && Number(data.a) > sinceA;
+        if (versionChanged || announceChanged) {
           await refreshLiveStatus();
           continue;
         }

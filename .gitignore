@@ -10,6 +10,10 @@ lerna-debug.log*
 node_modules
 dist
 dist-ssr
+
+# Discord bot runtime state (keep XP and starboard mappings out of source control)
+/discord-bot-gateway/data/runtime/
+/discord-bot-gateway/data/*-state.json*
 *.local
 
 # Editor directories and files
@@ -26,5 +30,18 @@ dist-ssr
 # Generated social-card PNGs are recreated by npm run cards
 /public/social/
 
+# Build identity files are recreated by the build/dev stamp scripts.
+/src/generated/buildStamp.js
+/public/build.json
+/public/BUILD_ID.txt
+
 # Discord webhook for notify.ps1 - NEVER commit this file
 webhook.txt
+.env
+.env.*
+!.env.example
+!discord-bot-gateway/.env.example
+*.pem
+*.key
+*.pfx
+credentials.json

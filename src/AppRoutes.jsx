@@ -54,6 +54,10 @@ const UnitDetail = lazyWithRetry(() => import('./pages/wiki/UnitDetail'));
 const WikiUnitSearch = lazyWithRetry(() => import('./pages/wiki/UnitSearch'));
 const ItemsList = lazyWithRetry(() => import('./pages/wiki/ItemList'));
 const ItemDetail = lazyWithRetry(() => import('./pages/wiki/ItemDetail'));
+const MapList = lazyWithRetry(() => import('./pages/wiki/MapList'));
+const MapDetail = lazyWithRetry(() => import('./pages/wiki/MapDetail'));
+const SkinList = lazyWithRetry(() => import('./pages/wiki/SkinList'));
+const SkinDetail = lazyWithRetry(() => import('./pages/wiki/SkinDetail'));
 const ReforgesList = lazyWithRetry(() => import('./pages/wiki/ReforgesList'));
 const FanArt = lazyWithRetry(() => import('./pages/fanart/FanArt'));
 const Achievements = lazyWithRetry(() => import('./pages/Achievements'));
@@ -144,17 +148,19 @@ export default function AppRoutes() {
 
       <Route path="/wiki/reforges" element={page(<ReforgesList />)} />
 
-      {/* Sections that remain intentionally hidden retain their old redirects. */}
-      <Route path="/wiki/maps" element={<Navigate to="/wiki" replace />} />
-      <Route path="/wiki/maps/:slug" element={<Navigate to="/wiki" replace />} />
+      {/* Maps and skins remain first-class WIKI sections in the Apex release. */}
+      <Route path="/wiki/maps" element={page(<MapList />)} />
+      <Route path="/wiki/maps/:slug" element={page(<MapDetail />, 'detail')} />
+      <Route path="/wiki/skins" element={<Navigate to="/wiki/skins/Normie" replace />} />
+      <Route path="/wiki/skins/:category" element={page(<SkinList />)} />
+      <Route path="/wiki/skins/:category/:slug" element={page(<SkinDetail />, 'detail')} />
+      <Route path="/wiki/shiny-skins" element={<Navigate to="/wiki/shiny-skins/Normie" replace />} />
+      <Route path="/wiki/shiny-skins/:category" element={page(<SkinList shiny />)} />
+      <Route path="/wiki/shiny-skins/:category/:slug" element={page(<SkinDetail shiny />, 'detail')} />
+
+      {/* Retired categories keep their URLs but lead back to the WIKI hub. */}
       <Route path="/wiki/traits" element={<Navigate to="/wiki" replace />} />
       <Route path="/wiki/traits/:slug" element={<Navigate to="/wiki" replace />} />
-      <Route path="/wiki/skins" element={<Navigate to="/wiki" replace />} />
-      <Route path="/wiki/skins/:category" element={<Navigate to="/wiki" replace />} />
-      <Route path="/wiki/skins/:category/:slug" element={<Navigate to="/wiki" replace />} />
-      <Route path="/wiki/shiny-skins" element={<Navigate to="/wiki" replace />} />
-      <Route path="/wiki/shiny-skins/:category" element={<Navigate to="/wiki" replace />} />
-      <Route path="/wiki/shiny-skins/:category/:slug" element={<Navigate to="/wiki" replace />} />
 
       <Route path="/wiki/fanart" element={page(<FanArt />)} />
       <Route path="/wiki/bug-report" element={<Navigate to="/bug-report" replace />} />

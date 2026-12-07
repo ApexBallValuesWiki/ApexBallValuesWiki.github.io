@@ -5,7 +5,6 @@ import apexLogo from '../assets/apex-values-wiki-logo.png';
 import { ADMIN_TOP_NAV, TOP_NAV_LINKS } from '../config/navigation';
 import { useAdminStatus } from '../hooks/useAdminStatus';
 import { prefetchRoute } from '../AppRoutes';
-import OfflineValuesControl from './OfflineValuesControl';
 import { DEFAULT_THEME, loadTheme } from '../config/theme';
 import { applyUXSettings, HEADER_STYLES, loadUXSettings, saveUXSettings, SURFACE_STYLES } from '../utils/uxSettings';
 import './Header.css';
@@ -498,7 +497,6 @@ export default function Header() {
         </LayoutGroup>
 
         <div className="header-utilities">
-          <OfflineValuesControl />
           <div className="header-theme-wrap" ref={themePopRef}>
             <button
               type="button"

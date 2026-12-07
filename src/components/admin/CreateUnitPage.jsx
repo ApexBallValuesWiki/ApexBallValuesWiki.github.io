@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { UNIT_RARITIES } from '../../data/taxonomy';
-import { slugify } from '../../utils/slug';
+import { cleanUnitInputName, unitSlugFromName } from '../../utils/slug';
 import { uploadUnitImage } from '../../utils/adminImage';
 import { compressImage } from '../../utils/adminSafety';
 import Dropdown from '../Dropdown';
@@ -28,7 +28,8 @@ export default function CreateUnitPage({ session, onCreate, saving, existingSlug
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
-  const slug = slugify(name.trim());
+  const cleanInputName = cleanUnitInputName(name);
+  const slug = unitSlugFromName(cleanInputName);
   const slugClash = slug ? existingSlugs?.has(slug) : false;
 
   async function handleImage(file) {
@@ -44,7 +45,7 @@ export default function CreateUnitPage({ session, onCreate, saving, existingSlug
   async function submit(event) {
     event.preventDefault();
     setError('');
-    const cleanName = name.trim();
+    const cleanName = cleanInputName;
     if (!cleanName) {
       setError('Type a unit name first.');
       return;

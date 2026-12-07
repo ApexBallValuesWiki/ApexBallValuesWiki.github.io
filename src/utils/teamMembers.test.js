@@ -19,13 +19,53 @@ function workerRoster() {
   return roles;
 }
 
+function workerPublicNames() {
+  const match = workerSource.match(/export const TEAM_PUBLIC_NAMES = \{([\s\S]*?)\n\};/);
+  if (!match) throw new Error('TEAM_PUBLIC_NAMES block not found in worker');
+  const names = {};
+  const entry = /'([^']+@[^']+)'\s*:\s*'([^']+)'/g;
+  let found;
+  while ((found = entry.exec(match[1]))) names[found[1]] = found[2];
+  return names;
+}
+
 describe('team roster', () => {
-  it('mirrors the worker BASE_TEAM_ROLES exactly', () => {
+  it('matches the Apex baseline role roster in both worker and client', () => {
+    const expected = {
+      'gustavo.rb1410@gmail.com': 'owner',
+      'bananatempest25@gmail.com': 'admin',
+      'johnmustard129@gmail.com': 'admin',
+      'isaacconnan@gmail.com': 'admin',
+      'bigbig4780@gmail.com': 'editor',
+      'mnlghtapexhelper@gmail.com': 'editor',
+      'knwasdo@gmail.com': 'editor',
+      'destroyha3@gmail.com': 'editor',
+    };
     const worker = workerRoster();
     const client = Object.fromEntries(
       Object.entries(TEAM_MEMBERS).map(([email, member]) => [email, member.roleKey]),
     );
-    expect(client).toEqual(worker);
+    expect(worker).toEqual(expected);
+    expect(client).toEqual(expected);
+  });
+
+  it('matches the Apex baseline public names in both worker and client', () => {
+    const expected = {
+      'gustavo.rb1410@gmail.com': 'Gustavo',
+      'bananatempest25@gmail.com': 'Nemuiito',
+      'johnmustard129@gmail.com': 'Silly Goober',
+      'isaacconnan@gmail.com': 'Izak',
+      'bigbig4780@gmail.com': 'Horren Balls',
+      'mnlghtapexhelper@gmail.com': 'Moonlight',
+      'knwasdo@gmail.com': 'Knwasdo',
+      'destroyha3@gmail.com': 'Nose',
+    };
+    const worker = workerPublicNames();
+    const client = Object.fromEntries(
+      Object.entries(TEAM_MEMBERS).map(([email, member]) => [email, member.name]),
+    );
+    expect(worker).toEqual(expected);
+    expect(client).toEqual(expected);
   });
 
   it('registers Moonlight as a least-privilege editor', () => {

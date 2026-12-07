@@ -68,7 +68,7 @@ export default function Home() {
             </div>
           </section>
 
-          <div className="landing-container"><AdSlot placement="home" /></div>
+          <div className="landing-container"><AdSlot placement="banner" /></div>
 
           <section className="landing-market landing-container" aria-labelledby="landing-market-title">
             <div className="landing-market-main">
@@ -111,6 +111,7 @@ export default function Home() {
             </div>
           </section>
 
+          <div className="landing-container"><AdSlot placement="banner300x250" /></div>
 
           <section className="landing-trade landing-container" aria-labelledby="landing-trade-title">
             <DepthScene className="landing-trade-depth" />
@@ -150,6 +151,7 @@ export default function Home() {
             </div>
           </section>
 
+          <div className="landing-container"><AdSlot placement="native" /></div>
         </div>
       </main>
     </div>

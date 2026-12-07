@@ -1,165 +1,85 @@
+import { memo } from 'react';
 import { Link } from 'react-router-dom';
-import {
-  getRarityPalette,
-  getRarityGlow,
-  isShinyRarity,
-  DEMAND_COLORS,
-  DEMAND_PERCENT,
-  SCARCITY_COLORS,
-  SCARCITY_PERCENT,
-} from '../data/taxonomy';
+import { getCardGlow, getRarityPalette, unitIsShiny } from '../data/taxonomy';
 import UnitIcon from './UnitIcon';
-import ExistCountBadge from './ExistCountBadge';
 import { fetchUnitHistory } from '../utils/apexClient';
-import { formatRelativeTime, formatCompactNumber, formatFullNumber } from '../utils/formatNumber';
+import { formatRelativeTime } from '../utils/formatNumber';
+import { updatedByline } from '../utils/publicName';
 import './EntityGrid.css';
-import { TermTip } from './StatMeta';
-import { originTag } from '../utils/originTag';
+import ValuePillow from './ValuePillow';
 import './UnitValueCard.css';
 
-const STATUS_META = {
-  rising: { label: 'Rising', color: '#34d399' },
-  stable: { label: 'Stable', color: '#ffffff' },
-  falling: { label: 'Dropping', color: '#f87171' },
-  fluctuating: { label: 'Fluctuating', color: '#fbbf24' },
-};
-
-function TrendGlyph({ color }) {
-  return (
-    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true" style={{ display: 'block' }}>
-      <path d="M1 12.5L5 8l3 2.5L15 4" stroke={color} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M11 4h4v4" stroke={color} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}
-
-export default function UnitValueCard({ unit, linkBase, highlighted }) {
-  const palette = getRarityPalette(unit.rarity);
-  const glow = getRarityGlow(unit.rarity);
-  const gradientBorder = `linear-gradient(90deg, ${palette.join(', ')})`;
-
-  const demandColor = unit.demand ? DEMAND_COLORS[unit.demand] : null;
-  const demandPercent = unit.demand ? DEMAND_PERCENT[unit.demand] : 0;
-  const scarcityColor = unit.scarcity ? SCARCITY_COLORS[unit.scarcity] : null;
-  const scarcityPercent = unit.scarcity ? SCARCITY_PERCENT[unit.scarcity] : 0;
-
+/**
+ * The unit value card.
+ *
+ * Operator layout (2026-11-13), top to bottom, everything centred:
+ *   image → name → rarity → ─── → value rows ─── → updated line
+ *
+ * The Normal / Seasonal / Exclusive / Unobtainable pill is GONE: those units are
+ * already separated by the origin dividers in every list, so the badge was
+ * saying the same thing twice.
+ */
+function UnitValueCard({ unit, linkBase, highlighted }) {
+  const shiny = unitIsShiny(unit);
+  const glow = getCardGlow(unit);
+  const palette = `linear-gradient(90deg, ${getRarityPalette(unit.rarity).join(', ')})`;
   const targetUrl = `${linkBase}/${unit.slug}`;
-  const tag = originTag(unit);
 
   return (
     <Link
       to={targetUrl}
       data-slug={unit.slug}
-      className={highlighted ? 'unit-card uv-card unit-card-highlight' : 'unit-card uv-card'}
+      data-rarity={unit.rarity}
+      className={[
+        'unit-card uv-card',
+        shiny ? 'uv-card-shiny' : '',
+        highlighted ? 'unit-card-highlight' : '',
+      ].filter(Boolean).join(' ')}
       onMouseEnter={() => warmUnitHistory(unit.slug)}
       style={{
-        '--rarity-border': gradientBorder,
+        '--rarity-border': palette,
         '--rarity-glow': glow,
       }}
       data-scroll-reveal={highlighted ? undefined : ''}
     >
       <div className="unit-card-stripe" />
-      <div className="unit-card-header">
+      {shiny && <span className="card-shiny-fx" aria-hidden="true" />}
+
+      <div className="unit-card-header uv-card-head">
         <div className="unit-card-icon-wrap">
-          <UnitIcon slug={unit.slug} name={unit.name} glowColor={glow} shiny={isShinyRarity(unit.rarity)} size={72} imageUrl={unit.imageUrl} />
+          <UnitIcon slug={unit.slug} name={unit.name} glowColor={glow} shiny={shiny} size={72} imageUrl={unit.imageUrl} />
         </div>
-        <div className="unit-card-header-text">
-          <div className="unit-card-name">{unit.name}</div>
-          <div className="unit-card-badges-inline">
-            <div className="unit-card-rarity" style={{ color: glow }}>
-              {unit.rarity}
-            </div>
-            <span
-              className="origin-tag"
-              style={{
-                color: tag.color,
-                borderColor: `color-mix(in srgb, ${tag.color} 38%, transparent)`,
-                background: `color-mix(in srgb, ${tag.color} 10%, transparent)`,
-              }}
-              title={`${tag.label} unit`}
-            >
-              {tag.label}
-            </span>
-          </div>
+        <div className="uv-card-head-text">
+          <div className="unit-card-name" title={unit.name}>{unit.name}</div>
+          <div className="uv-card-rarity" style={{ color: glow }}>{unit.rarity}</div>
         </div>
       </div>
 
-      <div className="unit-card-body">
-        <ExistCountBadge slug={unit.slug} compact />
+      <div className="unit-card-body uv-card-body">
         {unit.hasValue ? (
           <div className="uv-inner-panel-card">
-            <div className="uv-stat-rows">
-              {unit.specialValue ? (
-                <div className="uv-stat-row">
-                  <TermTip term="value" className="uv-stat-label uv-label-value">Value</TermTip>
-                  <span className="uv-stat-amount uv-special-value" title="Set by the APEX team — no numeric value applies">{unit.specialValue}</span>
-                </div>
-              ) : (
-                <div className="uv-stat-row">
-                  <TermTip term="value" className="uv-stat-label uv-label-value">Value</TermTip>
-                  <span className="uv-stat-amount" title={unit.tradeValueMax ? `${formatFullNumber(unit.tradeValue)} - ${formatFullNumber(unit.tradeValueMax)} exact` : `${formatFullNumber(unit.tradeValue)} exact`}>
-                    {unit.tradeValueMax ? `${formatCompactNumber(unit.tradeValue)}-${formatCompactNumber(unit.tradeValueMax)}` : formatCompactNumber(unit.tradeValue)}
-                  </span>
-                </div>
-              )}
-
-              <div className="uv-stat-row">
-                <TermTip term="gems" className="uv-stat-label uv-label-gems">Gems</TermTip>
-                <span className="uv-stat-amount" title={unit.specialGems ? 'Set by the APEX team' : (unit.gemsMax ? `${formatFullNumber(unit.gems)} - ${formatFullNumber(unit.gemsMax)} exact` : `${formatFullNumber(unit.gems)} exact`)}>
-                  {unit.specialGems || (unit.gemsMax ? `${formatCompactNumber(unit.gems)}-${formatCompactNumber(unit.gemsMax)}` : formatCompactNumber(unit.gems))}
-                </span>
-              </div>
-              <div className="uv-stat-row">
-                <TermTip term="coins" className="uv-stat-label uv-label-coins">Coins</TermTip>
-                <span className="uv-stat-amount" title={unit.specialCoins ? 'Set by the APEX team' : (unit.coinsMax ? `${formatFullNumber(unit.coins)} - ${formatFullNumber(unit.coinsMax)} exact` : `${formatFullNumber(unit.coins)} exact`)}>
-                  {unit.specialCoins || (unit.coinsMax ? `${formatCompactNumber(unit.coins)}-${formatCompactNumber(unit.coinsMax)}` : formatCompactNumber(unit.coins))}
-                </span>
-              </div>
-            </div>
-
-            {STATUS_META[unit.trend] && (
-              <div className="uv-status-strip" style={{ borderColor: `color-mix(in srgb, ${STATUS_META[unit.trend].color} 35%, transparent)` }}>
-                <TrendGlyph color={STATUS_META[unit.trend].color} />
-                <TermTip term="status" className="uv-status-word">Status</TermTip>
-                <strong style={{ color: STATUS_META[unit.trend].color, marginLeft: 'auto' }}>{STATUS_META[unit.trend].label}</strong>
-              </div>
-            )}
-
-            <div className="uv-bars">
-              <div className="uv-bar-block">
-                <div className="uv-bar-head">
-                  <TermTip term="demand" className="uv-gauge-title">Demand</TermTip>
-                  <span className="uv-bar-tier" style={{ color: demandColor }}>{unit.demand}</span>
-                </div>
-                <div className="uv-bar-track">
-                  <div className="uv-bar-fill" style={{ background: demandColor, '--uv-fill': demandPercent / 100 }} />
-                </div>
-              </div>
-
-              <div className="uv-bar-block">
-                <div className="uv-bar-head">
-                  <TermTip term="scarcity" className="uv-gauge-title">Scarcity</TermTip>
-                  <span className="uv-bar-tier" style={{ color: scarcityColor }}>{unit.scarcity}</span>
-                </div>
-                <div className="uv-bar-track">
-                  <div className="uv-bar-fill" style={{ background: scarcityColor, '--uv-fill': scarcityPercent / 100 }} />
-                </div>
-              </div>
-            </div>
-
-            {unit.updatedAt && (
-              <div className="uv-updated" title={new Date(unit.updatedAt).toLocaleString()}>
-                Updated {formatRelativeTime(unit.updatedAt)}
-              </div>
-            )}
+            <ValuePillow unit={unit} className="uv-card-pillow" />
           </div>
         ) : (
           <div className="uv-no-data">No market data yet</div>
+        )}
+
+        {unit.updatedAt && (
+          <div className="uv-card-foot">
+            <div className="uv-card-foot-rule" aria-hidden="true" />
+            <div className="uv-card-foot-row">
+              <span className="uv-updated" title={new Date(unit.updatedAt).toLocaleString()}>
+                {updatedByline(unit, unit.updatedAt, formatRelativeTime(unit.updatedAt))}
+              </span>
+            </div>
+          </div>
         )}
       </div>
     </Link>
   );
 }
+
+export default memo(UnitValueCard);
 
 const warmedSlugs = new Set();
 function warmUnitHistory(slug) {

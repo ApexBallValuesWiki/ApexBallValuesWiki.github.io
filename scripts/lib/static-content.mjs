@@ -8,7 +8,7 @@
 // or keyword-stuffed: the text below is the real page content.
 //
 // It also means the legal pages, About and Contact are fully readable without
-// JavaScript — which is what an AdSense reviewer (or a parent) needs.
+// JavaScript — which is what a privacy reviewer (or a parent) needs.
 import { OPERATOR as OP, LAST_UPDATED } from '../../src/data/operator.js';
 
 const NAV = [
@@ -25,6 +25,10 @@ const NAV = [
   ['/disclaimer', 'Disclaimer'],
   ['/credits', 'Credits'],
   ['/changelog', "What's new"],
+  ['/wiki/artifacts', 'Artifacts'],
+  ['/wiki/gamepasses', 'Gamepasses'],
+  ['/wiki/crates', 'Crates'],
+  ['/wiki/materials', 'Materials'],
 ];
 
 function esc(value) {
@@ -44,28 +48,26 @@ function legalBodies(link) {
         <p><strong>Controller / operator:</strong> ${esc(OP.name)} — ${esc(OP.entity)}, based in ${esc(OP.jurisdiction)}. No physical postal address is published; please use the private contact channel below.</p>
         <p><strong>Private contact for privacy, parental, copyright and removal requests:</strong> ${mail}. <strong>Response time:</strong> we answer every request within ${esc(OP.sla)}, free of charge, worldwide.</p>
         <h2>2. What we collect</h2>
-        <p><strong>From public visitors: no personal data is collected by this site.</strong> There are no accounts, no sign-up, no contact form with free text, no analytics, no advertising identifiers, and no third-party fonts, images or time services. Optional on-device statistics are off by default and stay in your browser only.</p>
-        <p>Unit images, fonts, stylesheets and scripts are served from this site's own hosting. Links to Roblox, Discord, YouTube and other sites are ordinary hyperlinks that load only when you choose to open them.</p>
+        <p><strong>APEX does not require public visitors to create accounts or submit personal details.</strong> It does not operate analytics or visitor profiles. Optional on-device statistics are off by default and stay in your browser. AdsTerra requests may load automatically on eligible content routes; the provider may receive ordinary network and device/browser information under its own policies.</p>
+        <p>Site images, fonts, stylesheets and scripts are served from this site's hosting. Links to Roblox, Discord, YouTube and other sites load only when you choose to open them.</p>
         <p><strong>From editors:</strong> the small team that maintains values uses an email address and a secret passcode held in Cloudflare KV. Editor identifiers are stripped from all publicly served data.</p>
         <h2>3. Hosting and service providers</h2>
         <p>The site is hosted on GitHub Pages. The shared values and WIKI database is served by a Cloudflare Worker with a KV namespace. Those providers necessarily receive ordinary network information such as IP address, request time, user agent and the requested resource.</p>
-        <p>The site does not send personal data to any advertising, analytics, profiling, or data-broker service.</p>
+        <p>APEX does not operate analytics, profiling or data-broker services. AdsTerra ads may load automatically on eligible content routes; the provider may process information accompanying an ad request according to its own policies.</p>
         <h2>4. Cookies, consent and on-device storage</h2>
-        <p>The site sets <strong>no advertising or tracking cookies</strong>. It uses browser storage and a service-worker cache for essential purposes only: appearance and accessibility settings, offline assets, and game progress. Optional visit and search statistics are off until you opt in through the consent banner, and you can change your choice at any time via "Privacy choices" in the footer.</p>
-        <p>We do not sell or share personal data, and we do not use data for automated decision-making or profiling.</p>
+        <p>Essential browser storage supports appearance and accessibility settings, offline assets, and game progress. Optional visit statistics are off until you opt in and stay on your device.</p>
+        <p>AdsTerra scripts or frames may load automatically on eligible content routes. Privacy choices controls optional on-device statistics only, not advertising. The provider may process request information under its own policies. APEX does not operate visitor analytics or profiling.</p>
         <h2>5. Advertising</h2>
-        <p><strong>Advertising is disabled in this build on both the public site and the Test Realm.</strong> No AdSense tag, advertising cookie, or advertising request is loaded. The Test Realm can never serve ads.</p>
-        <p>If advertising is enabled after approval, the advertising partner will be <strong>Google AdSense</strong> (publisher ${esc('pub-2832011907708910')}, as declared in <code>ads.txt</code>). Google and its partners may use cookies, IP addresses or similar identifiers to deliver, measure and personalise ads, and may combine visits to this and other sites.</p>
-        <p>That will only happen after a <strong>Google-certified consent platform</strong> is in place — Google's own free "Privacy &amp; messaging" CMP, not a paid third-party service — after child-safety settings are configured, and only for visitors who have opted in. The site requests <strong>non-personalised ads by default</strong> and never targets personalised advertising at children. Consent can be withdrawn at any time.</p>
-        <p>Useful links: <a href="https://business.safety.google/privacy/" rel="noopener noreferrer">How Google uses data from partner sites</a>, <a href="https://myadcenter.google.com/" rel="noopener noreferrer">Google My Ad Center</a>, <a href="https://www.aboutads.info/choices/" rel="noopener noreferrer">aboutads.info choices</a>.</p>
-        <p>An <code>ads.txt</code> file is present for publisher verification; its presence does not enable ads.</p>
+        <p><strong>AdsTerra</strong> placements load automatically on allow-listed content routes on both the public site and Test Realm when live maintenance status is confirmed clear. The native format loads a provider script in the page; banner formats use sandboxed frames. Ads are excluded from legal, contact, theme-editor and admin routes. Privacy choices controls local statistics only, not advertising.</p>
+        <p>AdsTerra is a third-party provider; review its own privacy terms for details of its processing. APEX does not operate a consent-management platform for advertising. The provider may receive request/device information when an ad loads.</p>
         <h2>6. Children and families</h2>
-        <p>This site is for a mixed-age audience that includes children and teenagers. It is designed so children can use it without giving us personal data: no accounts, no free-text submissions, no behavioural advertising, no third-party asset hosts, and no optional statistics before consent. A parent or guardian should help a child with privacy choices and external links.</p>
+        <p>This site is for a mixed-age audience that includes children and teenagers. Public browsing needs no account or free-text submission. Optional statistics are off by default, but AdsTerra ads may load automatically on eligible routes. The site does not perform age verification; a parent or guardian should review the provider's own policies and help a child with external links.</p>
+        <p>AdsTerra is a third-party provider; its handling and targeting are governed by its own policies, and APEX cannot control processing after a request is sent.</p>
         <p>We comply with Brazil's LGPD (including Article 14 and the ECA Digital rules), the U.S. COPPA Rule, and applicable U.S. state privacy laws. We do not knowingly collect personal information from a child under 13 (U.S.) or under 12 (Brazil).</p>
         <h2>7. Retention</h2>
         <p>On-device settings and progress remain until you clear them. Structured, non-identifying issue reports and editor records are kept only while needed to operate and audit the wiki. Server and hosting logs follow GitHub's and Cloudflare's own policies.</p>
         <h2>8. International transfers</h2>
-        <p>GitHub and Cloudflare may process network information in countries other than yours, including the United States, under their own safeguards. We do not transfer visitor profiles because we do not create any.</p>
+        <p>GitHub and Cloudflare may process network information in countries other than yours, including the United States, under their own safeguards. AdsTerra may also process information from an ad request under its own terms. APEX does not create visitor profiles or control provider processing.</p>
         <h2>9. Your rights and how to complain</h2>
         <p>Under the LGPD, GDPR/UK GDPR, COPPA and applicable U.S. state laws you may have the right to confirm whether data is processed, access it, correct it, delete it, restrict or object to processing, receive a portable copy, withdraw consent, and not be discriminated against for exercising a right.</p>
         <p>To exercise any right, email ${mail} with the subject "Privacy request". We answer within ${esc(OP.sla)}. You may also complain to the Brazilian ANPD, the UK ICO, your EEA supervisory authority, the U.S. FTC, or your state attorney general.</p>
@@ -85,23 +87,23 @@ function legalBodies(link) {
         <h2>5. Availability and changes</h2>
         <p>The site is provided free of charge, as-is, and may change or be unavailable at any time. Content, values and tools may be corrected without notice. See ${link('/changelog', "What's new")} for notable changes.</p>
         <h2>6. Privacy, cookies and advertising</h2>
-        <p>Personal-data handling is described in the ${link('/privacy', 'Privacy policy')} and ${link('/cookies', 'Cookie notice')}. Advertising is currently disabled. If it is enabled later, it will run only behind a Google-certified consent platform and never target personalised ads at children.</p>
+        <p>Personal-data handling is described in the ${link('/privacy', 'Privacy policy')} and ${link('/cookies', 'Cookie notice')}. AdsTerra may load automatically on allow-listed content routes on both realms; Privacy choices controls on-device statistics only.</p>
         <h2>7. Contact and complaints</h2>
         <p>Questions, corrections, privacy requests and removal notices: ${mail}. We respond within ${esc(OP.sla)}. See the ${link('/contact', 'Contact page')}.</p>`,
 
     '/cookies': `
         <h1>Cookie &amp; storage notice</h1>
         <p>Last updated ${esc(LAST_UPDATED)}. How this site stores things on your device.</p>
-        <h2>1. No advertising or tracking cookies</h2>
-        <p>This site sets no advertising, analytics or tracking cookies. It does not use Google Fonts, third-party image hosts, time APIs, tag managers or analytics services. All assets are served from the site's own hosting.</p>
+        <h2>1. Advertising and third-party storage</h2>
+        <p>AdsTerra scripts or frames may load automatically on allow-listed content routes on the public site and Test Realm. The provider may receive request/device information or use storage under its own policies. Privacy choices controls optional on-device statistics only, not ads. APEX does not operate analytics or visitor profiles, and does not load third-party fonts, images or time services; public browsing needs no account.</p>
         <h2>2. Essential storage</h2>
         <p>Browser local/session storage and a service-worker cache hold only what is needed to run the site as you configured it: appearance and accessibility settings, offline assets, and game/achievement progress. These are essential and do not require consent.</p>
         <h2>3. Optional storage</h2>
-        <p>Optional on-device visit and search statistics are off by default and only written after you opt in. Advertising cookies are also off by default and only used if advertising is enabled in a future release and you opt in. Nothing optional is written before a choice is made. Use "Privacy choices" in the footer to change or withdraw consent at any time.</p>
+        <p>Optional on-device visit and search statistics are off by default and written only after you opt in. Privacy choices controls those statistics only. AdsTerra scripts or frames may load automatically on eligible routes, and the provider may process request/device information under its own policies. Use "Privacy choices" in the footer to change the statistics setting.</p>
         <h2>4. Withdrawing consent and deleting data</h2>
-        <p>Withdrawing removes optional usage and recent-search history but keeps game progress. Your browser's site-data controls can delete all cookies, storage and caches for this site. The ${link('/privacy', 'Privacy policy')} includes a "Clear this app's local data" action.</p>
+        <p>Rejecting statistics removes optional usage and recent-search history but keeps game progress; it does not control AdsTerra requests. Your browser's site-data controls may offer controls for cookies or storage set by third parties. The ${link('/privacy', 'Privacy policy')} includes a "Clear this app's local data" action.</p>
         <h2>5. Third parties</h2>
-        <p>Only GitHub Pages (hosting) and Cloudflare (the shared values database) receive ordinary network information required to deliver the site. If advertising is enabled after approval, the partner will be <strong>Google AdSense</strong> (publisher ${esc('pub-2832011907708910')}), listed here and in the ${link('/privacy', 'Privacy policy')} before any ad request is made. Consent will be handled by Google's free certified "Privacy &amp; messaging" CMP. Personalised advertising will not be targeted at children, and non-personalised ads are the default. Opt out through ${link('/privacy', 'Privacy policy §5')}, <a href="https://myadcenter.google.com/" rel="noopener noreferrer">My Ad Center</a> or <a href="https://www.aboutads.info/choices/" rel="noopener noreferrer">aboutads.info</a>. The Test Realm can never serve ads.</p>
+        <p>GitHub Pages and Cloudflare receive ordinary network information required to deliver the site. AdsTerra scripts or frames may load automatically on allow-listed content routes on both realms. The native format loads a provider script in the page; banner formats use sandboxed frames. The provider may process information under its own terms. Privacy choices controls local statistics only, not ads; see ${link('/privacy', 'Privacy policy §5')}.</p>
         <h2>6. Contact</h2>
         <p>Questions about cookies or storage: ${mail}. We answer within ${esc(OP.sla)}. See also the ${link('/terms', 'Terms of use')}.</p>`,
 
@@ -126,11 +128,11 @@ function legalBodies(link) {
         <h2>3. What you'll find</h2>
         <p>The ${link('/wiki', 'WIKI')} documents units by rarity, statistics, upgrade costs, placement limits and items. The ${link('/values', 'trade values')} section lists community-observed values, demand and trends. The ${link('/values/calculator', 'trade calculator')} and ${link('/values/afford', '"what can I afford?"')} tool help compare offers, plus a few small minigames. Values are community opinions, not official prices, and they change.</p>
         <h2>4. Your data</h2>
-        <p>Public visitors have no accounts. We run no analytics, advertising identifiers, third-party fonts, third-party image hosts or free-text contact forms. Optional on-device statistics are off by default and stay in your browser. Change or withdraw choices from "Privacy choices" in the footer; see the ${link('/privacy', 'Privacy policy')} and ${link('/cookies', 'Cookie notice')}.</p>
+        <p>Public visitors have no accounts. APEX does not operate analytics or visitor profiles, and it does not use third-party fonts or image hosts. Optional on-device statistics are off until you opt in and stay in your browser. AdsTerra ads may load automatically on eligible routes, and the provider may process the request under its own policies. Change the statistics choice from "Privacy choices" in the footer; see the ${link('/privacy', 'Privacy policy')} and ${link('/cookies', 'Cookie notice')}.</p>
         <h2>5. Cost and advertising</h2>
-        <p>The site is free to use with no paid tier, subscriptions or purchases. Advertising is currently disabled on both realms; no advertising script, cookie or request is loaded. If enabled after approval, it will run only behind Google's free certified "Privacy &amp; messaging" CMP and only for visitors who consent, with non-personalised ads as the default and no personalised advertising targeted at children.</p>
+        <p>The site is free to use with no paid tier, subscriptions or purchases. AdsTerra placements may load automatically on allow-listed content routes on both realms when maintenance status is clear; legal, contact, theme-editor and admin routes are excluded. Privacy choices does not disable ads.</p>
         <h2>6. Children and families</h2>
-        <p>This is a mixed-age site about a game played by children and teenagers. It is designed so a child can use it without giving us personal data. Parents or guardians may request access, correction or deletion using the contact below; we answer within ${esc(OP.sla)}, free of charge, worldwide.</p>
+        <p>This is a mixed-age site about a game played by children and teenagers. Public browsing needs no account or free-text submission. AdsTerra ads may load automatically; a parent or guardian should review the provider's own policies. The provider's policies govern processing after a request is sent. Parents or guardians may contact us about information they believe was submitted; we answer within ${esc(OP.sla)}.</p>
         <h2>7. Contact</h2>
         <p>Questions, privacy or parental requests, copyright and removal notices, and factual corrections go to ${mail}. See the ${link('/contact', 'Contact page')} for what to include. We answer within ${esc(OP.sla)}.</p>`,
 
@@ -181,7 +183,7 @@ export function buildStaticBody(route, ctx) {
         <li>${link('/values/afford', 'What can I afford?')} — find units within your budget.</li>
         <li>${link('/minigames', 'Minigames')} — small browser games.</li>
       </ul>`);
-      sections.push('<p>Apex WIKI &amp; Values is a free, unofficial fan-made companion for Ball Tower Defense by Cash Grab Studios. It has no accounts, no paid tier and no advertising. Values are community opinions, not official prices.</p>');
+      sections.push('<p>Apex WIKI &amp; Values is a free, unofficial fan-made companion for Ball Tower Defense by Cash Grab Studios. It has no public accounts or paid tier. AdsTerra placements may load automatically on eligible content routes. Values are community opinions, not official prices.</p>');
     } else if (path === '/wiki' || path === '/wiki/units' || path === '/values' || path === '/values/units') {
       sections.push(`<h2>Browse by rarity</h2><ul>${rarities.map((r) => `<li>${link('/' + (path.startsWith('/values') ? 'values' : 'wiki') + '/units/' + encodeURIComponent(r), e(r) + ' units')}</li>`).join('')}</ul>`);
       sections.push(`<p>${path.startsWith('/values') ? 'Trade values are community estimates that change over time. Always confirm an offer yourself.' : 'Every unit page lists statistics, upgrade costs, placement limits and how to obtain the unit.'}</p>`);

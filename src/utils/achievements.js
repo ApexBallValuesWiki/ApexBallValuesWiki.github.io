@@ -3,7 +3,6 @@
  * Progress is functional site state persisted in localStorage only (never sent
  * to the network).
  */
-import { localStatsAllowed } from './privacyChoices';
 
 const ACHIEVEMENTS_KEY = 'apex-achievements-v1';
 const PROGRESS_KEY = 'apex-achievement-progress-v1';
@@ -254,7 +253,6 @@ export function getTieredAchievementGroups() {
 }
 
 export function trackPageVisit(path) {
-  if (!localStatsAllowed()) return;
   const progress = loadProgress();
   if (!progress.visited_pages) progress.visited_pages = [];
   const cleanPath = path.split('?')[0].split('#')[0];
@@ -266,7 +264,6 @@ export function trackPageVisit(path) {
 }
 
 export function trackDailyVisit() {
-  if (!localStatsAllowed()) return;
   const progress = loadProgress();
   const today = new Date().toISOString().slice(0, 10);
 

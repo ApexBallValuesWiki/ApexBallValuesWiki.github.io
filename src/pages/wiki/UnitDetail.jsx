@@ -1,7 +1,4 @@
 import { useMemo, useState } from 'react';
-import ExistCountBadge from '../../components/ExistCountBadge';
-import { useExistCount } from '../../hooks/useExistCount';
-import { formatExistCount } from '../../utils/existCountStore';
 import { useParams, Link, Navigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import PageShell from '../../components/PageShell';
@@ -9,7 +6,8 @@ import SectionSubnav from '../../components/SectionSubnav';
 import { WIKI_NAV } from '../../config/navigation';
 import { getUnitBySlug } from '../../data/units';
 import { useData } from '../../context/DataContext';
-import { getRarityGlow, isShinyRarity, UNIT_RARITIES } from '../../data/taxonomy';
+import { UNIT_RARITIES, getCardGlow, isShinyRarity } from '../../data/taxonomy';
+import { liveRarities } from '../../utils/rarityBrowse';
 import ShinyToggle from '../../components/ShinyToggle';
 import UnitIcon from '../../components/UnitIcon';
 import ThemeCutout, { getCutoutForRarity } from '../../components/ThemeCutout';
@@ -18,6 +16,7 @@ import { decodeRouteParam } from '../../utils/routeParams';
 import { attackKey, hasAttacks, labelAttacks } from '../../utils/attacks';
 import { slugify } from '../../utils/slug';
 import './UnitDetail.css';
+import KineticText from '../../components/KineticText';
 
 const listVariants = {
   animate: { transition: { staggerChildren: 0.05, delayChildren: 0.02 } },
@@ -48,7 +47,7 @@ function CollapsibleUpgrades({ upgrades }) {
     : `Show all ${upgrades.length} upgrades`;
 
   return (
-    <section className="unit-section">
+    <section id="upgrades" className="unit-section">
       <div className="upgrade-section-head">
         <h2>Upgrades &amp; Costs</h2>
         {hasMore && (
@@ -114,7 +113,8 @@ export default function UnitDetail() {
   const params = useParams();
   const rarity = decodeRouteParam(params.rarity);
   const slug = decodeRouteParam(params.slug);
-  const { createdUnits, wikiLoading, isUnitDeleted } = useData();
+  const { createdUnits, wikiLoading, isUnitDeleted, unitValues } = useData();
+  const validRarities = useMemo(() => liveRarities(unitValues, UNIT_RARITIES), [unitValues]);
   const createdUnit = useMemo(() => createdUnits?.find((entry) => entry.slug === slug), [createdUnits, slug]);
   const baseUnit = !isUnitDeleted(slug) ? (getUnitBySlug(slug) || createdUnit) : null;
   const { override, error: wikiOverrideError } = useWikiUnitOverride(baseUnit?.slug);
@@ -151,13 +151,19 @@ export default function UnitDetail() {
 
   if (!unit) return <Navigate to={`/wiki/units/${encodeURIComponent(rarity)}`} replace />;
 
-  const rarityGlow = getRarityGlow(unit.rarity);
+  // Shiny pages use their own shiny accent so the header matches the card.
+  const rarityGlow = getCardGlow(unit);
 
   return (
     <PageShell sidebarTitle="WIKI" navTree={WIKI_NAV}>
-      <SectionSubnav mode="wiki" activeRarity={unit.rarity} rarities={UNIT_RARITIES} />
+      <SectionSubnav
+        mode="wiki"
+        activeSection="units"
+        activeRarity={unit.rarity}
+        rarities={validRarities}
+      />
       <p className="crumb">
-        <Link to="/wiki/units">Units</Link> / <Link to={`/wiki/units/${encodeURIComponent(rarity)}`}>{rarity}</Link> / {unit.name}
+        <Link to="/wiki">WIKI</Link> / <Link to="/wiki/units/search">Units</Link> / <Link to={`/wiki/units/${encodeURIComponent(rarity)}`}>{rarity}</Link> / {unit.name}
       </p>
       <motion.div
         className="unit-header"
@@ -181,10 +187,9 @@ export default function UnitDetail() {
             imageUrl={unit.imageUrl}
           />
           <div className="unit-title-copy">
-            <h1>{unit.name}</h1>
+            <KineticText as="h1" text={unit.name} />
             <motion.div className="unit-badges" variants={listVariants} initial="initial" animate="animate">
               <motion.span className="badge filled" variants={itemVariants}>{unit.rarity}</motion.span>
-              <ExistCountBadge slug={unit.slug} />
               {unit.type && <motion.span className="badge" variants={itemVariants}>{unit.type}</motion.span>}
               {unit.category && <motion.span className="badge dim" variants={itemVariants}>{unit.category}</motion.span>}
               {unit.rawType && <motion.span className="badge dim" variants={itemVariants}>{unit.rawType}</motion.span>}
@@ -218,11 +223,10 @@ export default function UnitDetail() {
       <div className="unit-body">
         {unit.description && <p className="unit-desc">{unit.description}</p>}
 
-        <section className="unit-section">
+        <section id="overview" className="unit-section">
           <h2>Overview</h2>
           <div className="stat-grid">
             <Stat label="Placement Limit" value={unit.placementLimit} />
-            <ExistStat slug={unit.slug} />
             <Stat label="Total Cost" value={unit.totalCost} />
             <Stat label="Type" value={unit.type} />
             <Stat label="Category" value={unit.category} />
@@ -230,7 +234,7 @@ export default function UnitDetail() {
         </section>
 
         {unit.minMaxStats && Object.keys(unit.minMaxStats).length > 0 && (
-          <section className="unit-section">
+          <section id="stats" className="unit-section">
             <h2>Minimum → Maximum Stats</h2>
             <div className="kv-table-card">
               <table className="kv-table">
@@ -248,7 +252,7 @@ export default function UnitDetail() {
         )}
 
         {unit.obtain?.length > 0 && (
-          <section className="unit-section">
+          <section id="crates" className="unit-section">
             <h2>Crates</h2>
             <div className="obtain-pills">
               {unit.obtain.map((o, i) => {
@@ -303,19 +307,19 @@ export default function UnitDetail() {
         )}
 
         {unit.passive && (
-          <section className="unit-section">
+          <section id="passive" className="unit-section">
             <h2>Passive</h2>
             <div className="ability-block"><p>{unit.passive}</p></div>
           </section>
         )}
         {unit.ability && (
-          <section className="unit-section">
+          <section id="ability" className="unit-section">
             <h2>Ability</h2>
             <div className="ability-block"><p>{unit.ability}</p></div>
           </section>
         )}
         {unit.synergy && (
-          <section className="unit-section">
+          <section id="synergy" className="unit-section">
             <h2>Synergy</h2>
             <div className="ability-block"><p>{unit.synergy}</p></div>
           </section>
@@ -343,12 +347,6 @@ function UpgradeStatBlock({ name, stats, cooldown, range }) {
       ))}
     </div>
   );
-}
-
-function ExistStat({ slug }) {
-  const count = useExistCount(slug);
-  if (count === null) return null;
-  return <div className="stat-box"><div className="stat-value">{formatExistCount(count)}</div><div className="stat-label">Exist Count</div></div>;
 }
 
 function Stat({ label, value, suffix = '' }) {

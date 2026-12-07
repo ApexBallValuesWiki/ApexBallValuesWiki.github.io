@@ -6,10 +6,21 @@ import Dropdown from '../Dropdown';
 // duplicate-merge badges (worker folds identical reports), and bulk resolve.
 const CATEGORY_COLORS = {
   'Wrong Data': '#ff5c5c',
+  'Broken Link': '#f59e0b',
+  'UI/Display Issue': '#a855f7',
+  'Missing Information': '#38bdf8',
+  Performance: '#fb923c',
+  'Crash/Error': '#ef4444',
   'Wiki Error': '#c04dff',
   'Site Bug': '#ffb63e',
   Suggestion: '#42d392',
   Other: '#7ff4ff',
+};
+const SEVERITY_COLORS = {
+  Low: '#64748b',
+  Normal: '#38bdf8',
+  High: '#f59e0b',
+  Blocking: '#ef4444',
 };
 const CATEGORY_FALLBACK = '#a7b0bd';
 
@@ -67,7 +78,7 @@ export default function BugReportAdmin() {
       if (status === 'open' && r.resolved) return false;
       if (status === 'resolved' && !r.resolved) return false;
       if (category !== 'all' && (r.category || 'Other') !== category) return false;
-      if (needle && !`${r.title || ''} ${r.description || ''} ${r.page_url || ''}`.toLowerCase().includes(needle)) return false;
+      if (needle && !`${r.title || ''} ${r.description || ''} ${r.explanation || ''} ${r.area || ''} ${r.severity || ''} ${r.detail || ''} ${r.page_url || ''}`.toLowerCase().includes(needle)) return false;
       return true;
     });
   }, [reports, status, category, q]);
@@ -176,10 +187,29 @@ export default function BugReportAdmin() {
                 <div key={report.id} className={`bra-row${report.resolved ? ' resolved' : ''}`}>
                   <div className="bra-row-head">
                     <span className="bra-cat" style={{ color, borderColor: `color-mix(in srgb, ${color} 45%, transparent)`, background: `color-mix(in srgb, ${color} 10%, transparent)` }}>{cat}</span>
+                    {report.severity && (
+                      <span
+                        className="bra-cat"
+                        style={{
+                          color: SEVERITY_COLORS[report.severity] || CATEGORY_FALLBACK,
+                          borderColor: `color-mix(in srgb, ${SEVERITY_COLORS[report.severity] || CATEGORY_FALLBACK} 42%, transparent)`,
+                          background: `color-mix(in srgb, ${SEVERITY_COLORS[report.severity] || CATEGORY_FALLBACK} 10%, transparent)`,
+                        }}
+                      >
+                        {report.severity}
+                      </span>
+                    )}
                     <strong className="bra-title">{report.title || 'Untitled'}</strong>
                     {(report.count || 0) > 1 && <span className="bra-dupes" title="Identical reports merged automatically">⚡ ×{report.count} merged</span>}
                     <span className="bra-time">{timeAgo(report.created_at)}</span>
                   </div>
+                  {(report.frequency || report.device || report.detail) && (
+                    <div className="bra-meta-row" style={{ display: 'flex', flexWrap: 'wrap', gap: 6, margin: '4px 0 6px', fontSize: '0.72rem', color: 'var(--text-dim)' }}>
+                      {report.frequency && <span>Frequency: <strong>{report.frequency}</strong></span>}
+                      {report.device && <span>· Device: <strong>{report.device}</strong></span>}
+                      {report.detail && <span>· Scope: <strong>{report.detail}</strong></span>}
+                    </div>
+                  )}
                   {report.description && <p className="bra-desc">{report.description}</p>}
                   <div className="bra-row-foot">
                     {report.page_url && <a className="bra-link" href={report.page_url} target="_blank" rel="noreferrer">{report.page_url.replace(/^https?:\/\/[^/]+/, '')}</a>}

@@ -16,8 +16,6 @@
   overflow: hidden;
   box-sizing: border-box;
   font-family: var(--font, 'Montserrat', system-ui, sans-serif);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
 }
 
 .holo-explorer-stripe {
@@ -92,7 +90,17 @@
   box-shadow: 0 0 8px var(--accent, var(--c-info));
   border-radius: var(--radius-pill, 999px) !important;
   transform-origin: left center;
+  animation: heh-progress-sweep calc(3.5s / var(--theme-speed, 1)) linear forwards;
   will-change: transform;
+}
+
+.heh-progress-fill.is-paused {
+  animation-play-state: paused;
+}
+
+@keyframes heh-progress-sweep {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
 }
 
 .heh-info-btn {

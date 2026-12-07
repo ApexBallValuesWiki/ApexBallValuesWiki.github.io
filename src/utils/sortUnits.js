@@ -1,6 +1,7 @@
 import { UNIT_RARITIES } from '../data/taxonomy';
+import { originRank } from './originTag';
 
-// Position of each rarity in the canonical ladder (Normie → Shiny ???).
+// Position of each rarity in the canonical ladder (Normie -> Shiny ???).
 // "Shiny <Rarity>" intentionally sits right after its base rarity.
 const RARITY_ORDER = new Map(UNIT_RARITIES.map((rarity, index) => [rarity, index]));
 
@@ -9,31 +10,45 @@ function rarityRank(rarity) {
   return rank == null ? UNIT_RARITIES.length : rank;
 }
 
+function compareNameAZ(a, b) {
+  return (a.name || '').localeCompare(b.name || '', undefined, {
+    sensitivity: 'base',
+    numeric: true,
+  });
+}
+
 /**
- * Sort units by rarity first (following the official rarity ladder), then
- * alphabetically by name (case-insensitive, natural number ordering).
- *
- * This keeps things like KrampusBall (a Transcendent) grouped with the other
- * Transcendents instead of leaking into the middle of the Legendaries, which
- * happened when units were left in raw stat-sheet order.
- *
- * Returns a new array; the input is not mutated.
+ * Sort units by obtainability tier first
+ * (Normal -> Seasonal -> Exclusive -> Limited -> Unobtainable), then A-Z.
+ * Used inside rarity list views and pickers where rarity is shared or secondary.
+ */
+export function sortUnitsByOriginThenName(units) {
+  return [...units].sort((a, b) => {
+    const byOrigin = originRank(a) - originRank(b);
+    if (byOrigin !== 0) return byOrigin;
+    return compareNameAZ(a, b);
+  });
+}
+
+/**
+ * Sort units by rarity first (following the official rarity ladder),
+ * then by obtainability tier (Normal -> Seasonal -> Exclusive -> Limited -> Unobtainable),
+ * then alphabetically A-Z by name.
  */
 export function sortUnitsByRarityThenName(units) {
   return [...units].sort((a, b) => {
     const byRarity = rarityRank(a.rarity) - rarityRank(b.rarity);
     if (byRarity !== 0) return byRarity;
-    return (a.name || '').localeCompare(b.name || '', undefined, {
-      sensitivity: 'base',
-      numeric: true,
-    });
+    const byOrigin = originRank(a) - originRank(b);
+    if (byOrigin !== 0) return byOrigin;
+    return compareNameAZ(a, b);
   });
 }
 
 /**
  * Group + sort a list of units into rarity buckets. Each bucket keeps the
- * canonical rarity order and its units are A-Z within the bucket. Empty
- * buckets are dropped. Handy for building grouped dropdowns / menus.
+ * canonical rarity order and its units follow Normal -> Seasonal -> Exclusive -> Unobtainable
+ * and A-Z within each bucket.
  */
 export function groupAndSortUnitsByRarity(units) {
   return UNIT_RARITIES

@@ -52,8 +52,8 @@ export default function UnitCompare() {
 
   return (
     <PageShell sidebarTitle="WIKI" navTree={WIKI_NAV}>
-      <h1>Unit Compare</h1>
-      <p className="crumb">WIKI / Unit Compare</p>
+      <h1>Unit Comparison</h1>
+      <p className="crumb">WIKI / Unit Comparison</p>
 
       <div className="compare-selectors">
         <UnitSelect label="Left Unit" value={leftSlug} onChange={setLeftSlug} groups={groupedOptions} />

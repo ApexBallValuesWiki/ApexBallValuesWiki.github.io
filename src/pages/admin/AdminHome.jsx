@@ -14,8 +14,8 @@ import { useWikiImageOverrides } from '../../hooks/useWikiImageOverrides';
 import { UNIT_RARITIES, isShinyRarity } from '../../data/taxonomy';
 import { computeTradeValue } from '../../utils/calculator';
 import { slugify } from '../../utils/slug';
-import { APEX_KV_URL, requestAdminSession, getAdminHeaders, pushKvEntry, deleteKvEntry, fetchChangeLog, logoutEverywhere, addDeletedUnit, restoreDeletedUnit, fetchUnitHistory, fetchMaintenanceStatus, setMaintenance } from '../../utils/apexClient';
-import { saveAdminCredentials, getAdminCredentials, getAdminEmail, clearAdminCredentials } from '../../utils/adminSession';
+import { APEX_KV_URL, requestAdminSession, getAdminHeaders, fetchAdminRoles, pushKvEntry, deleteKvEntry, fetchChangeLog, logoutEverywhere, addDeletedUnit, restoreDeletedUnit, fetchUnitHistory, fetchMaintenanceStatus, setMaintenance } from '../../utils/apexClient';
+import { saveAdminCredentials, getAdminCredentials, getAdminEmail, getAdminSessionToken, clearAdminCredentials } from '../../utils/adminSession';
 import AnnouncementStudio from '../../components/admin/AnnouncementStudio';
 import DiscordBotStudio from '../../components/admin/DiscordBotStudio';
 import AdminDashboard from '../../components/admin/AdminDashboard';
@@ -60,9 +60,9 @@ import {
   unmarkLocalOverrideDeleted,
   clearLocalDeletedOverrides
 } from '../../utils/localOverrides';
-import { getDisplayName, TEAM_MEMBERS } from '../../utils/teamMembers';
+import { registerRuntimeTeamMember } from '../../utils/teamMembers';
 import { buildShinyPayload, findShinyUnit, makeShinySlug, scaleDamageStats, scaleUpgrades, SHINY_DAMAGE_MULTIPLIER } from '../../utils/shinySync';
-import { notifyAdminAuthChange } from '../../hooks/useAdminStatus';
+import { isAdminRole, notifyAdminAuthChange } from '../../hooks/useAdminStatus';
 import Dropdown from '../../components/Dropdown';
 import { AdminLog, AdminMessage, AuthPanel, ContentEditor, DeletedUnitsPanel, UnitPicker, ValueEditor, WikiEditor, loadPersistedLogs, persistLog } from '../../components/admin/AdminParts';
 import ContributionGraph from '../../components/admin/ContributionGraph';
@@ -372,45 +372,50 @@ export default function AdminHome() {
   }, [activeTool, activeView]);
 
   useEffect(() => {
+    let active = true;
     const savedEmail = getAdminEmail();
     const savedPasscode = getAdminCredentials().passcode;
-    if (savedEmail && savedPasscode) {
-      const cleanEmail = savedEmail.trim().toLowerCase();
-      const member = TEAM_MEMBERS[cleanEmail];
-      if (member) {
-        setSession({
-          user: {
-            id: cleanEmail,
-            email: cleanEmail,
-          }
-        });
-        setAdminUser({
-          email: cleanEmail,
-          role: member.roleKey,
-        });
-      }
+    const savedToken = getAdminSessionToken();
+    const cleanEmail = savedEmail.trim().toLowerCase();
+    if (!cleanEmail || (!savedPasscode && !savedToken)) {
+      setAuthLoading(false);
+      return () => { active = false; };
     }
-    setAuthLoading(false);
-  }, []);
 
-  useEffect(() => {
-    if (!session?.user?.email) {
-      setAdminUser(null);
-      return;
-    }
+    // A saved browser session is only a credential candidate. Do not render
+    // the dashboard or infer a role from the static roster until the live
+    // authenticated /roles endpoint confirms this account.
     setAdminLoading(true);
-    const cleanEmail = session.user.email.toLowerCase();
-    const member = TEAM_MEMBERS[cleanEmail];
-    if (member) {
-      setAdminUser({
-        email: cleanEmail,
-        role: member.roleKey,
-      });
-    } else {
+    fetchAdminRoles().then(({ ok, status, roles }) => {
+      if (!active) return;
+      const liveRole = roles?.[cleanEmail];
+      if (ok && isAdminRole(liveRole)) {
+        registerRuntimeTeamMember(cleanEmail, { roleKey: liveRole });
+        setSession({ user: { id: cleanEmail, email: cleanEmail } });
+        setAdminUser({ email: cleanEmail, role: liveRole });
+        setMustChangePassword(savedPasscode === 'apex2026');
+        setPreviewMode(true);
+      } else {
+        if (status === 401 || status === 403) clearAdminCredentials();
+        setSession(null);
+        setAdminUser(null);
+        setAuthMessage(status === 404 || status === 0
+          ? 'Saved login could not be verified with the live team service. Connect to the service and sign in again.'
+          : 'Saved login is not authorized on the live team roster. Please sign in again.');
+      }
+      setAdminLoading(false);
+      setAuthLoading(false);
+    }).catch(() => {
+      if (!active) return;
+      setSession(null);
       setAdminUser(null);
-    }
-    setAdminLoading(false);
-  }, [session]);
+      setAdminLoading(false);
+      setAuthLoading(false);
+      setAuthMessage('Saved login could not be verified with the live team service. Please sign in when it is reachable.');
+    });
+
+    return () => { active = false; };
+  }, []);
 
   const role = adminUser?.role || null;
   const valueAllowed = canEditValue(role);
@@ -888,48 +893,58 @@ export default function AdminHome() {
     event.preventDefault();
     setAuthMessage('');
     const cleanEmail = email.trim().toLowerCase();
-    const member = TEAM_MEMBERS[cleanEmail];
-    if (!member) {
-      setAuthMessage('⚠️ Email not found on the Testing team roster.');
+    const passcode = password.trim();
+    if (!cleanEmail || !cleanEmail.includes('@') || !passcode) {
+      setAuthMessage('⚠️ Enter your team email and password.');
       return;
     }
-    
+
     setAdminLoading(true);
     try {
       const response = await fetch(`${APEX_KV_URL}/login`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ email: cleanEmail, password: password.trim() }),
+        headers: { 'Content-Type': 'application/json' },
+        cache: 'no-store',
+        body: JSON.stringify({ email: cleanEmail, password: passcode }),
       });
-      
-      if (response.ok) {
-        const loginData = await response.json().catch(() => ({}));
-        saveAdminCredentials(cleanEmail, password.trim());
-        await requestAdminSession(cleanEmail, password.trim());
-        setMustChangePassword(loginData.mustChangePassword === true || password.trim() === 'apex2026');
-        
-        const mockSession = {
-          user: {
-            id: cleanEmail,
-            email: cleanEmail,
-          }
-        };
-        setSession(mockSession);
-        setAdminUser({
-          email: cleanEmail,
-          role: member.roleKey,
-        });
-        setPreviewMode(true);
-        setAuthMessage('✓ Authenticated in Serverless Sandbox Editor mode!');
-        notifyAdminAuthChange();
-      } else {
+
+      if (!response.ok) {
         const errData = await response.json().catch(() => ({}));
-        setAuthMessage(`⚠️ Login failed: ${errData.error || 'Incorrect password.'}`);
+        setAuthMessage(`⚠️ Login failed: ${errData.error || 'Incorrect email or password.'}`);
+        setAdminLoading(false);
+        return;
       }
+
+      const loginData = await response.json().catch(() => ({}));
+      // The /login response confirms the secret only. Its role field is not
+      // trusted; only an authenticated, no-store GET /roles may grant UI access.
+      saveAdminCredentials(cleanEmail, passcode);
+      await requestAdminSession(cleanEmail, passcode);
+      const { ok, status, roles } = await fetchAdminRoles();
+      const liveRole = roles?.[cleanEmail];
+      if (!ok || !isAdminRole(liveRole)) {
+        clearAdminCredentials();
+        setAdminUser(null);
+        setSession(null);
+        setAuthMessage(status === 404 || status === 0
+          ? '⚠️ Login succeeded, but live team authorization is unavailable. No admin access was granted.'
+          : '⚠️ Login succeeded, but this account is not authorized by the live team roster.');
+        setAdminLoading(false);
+        return;
+      }
+
+      registerRuntimeTeamMember(cleanEmail, { name: loginData.name, roleKey: liveRole });
+      setMustChangePassword(loginData.mustChangePassword === true || passcode === 'apex2026');
+      setSession({ user: { id: cleanEmail, email: cleanEmail } });
+      setAdminUser({ email: cleanEmail, role: liveRole });
+      setPreviewMode(true);
+      setAuthMessage('✓ Sign-in and live team authorization verified.');
+      notifyAdminAuthChange();
     } catch (e) {
-      setAuthMessage(`⚠️ Error: Could not connect to the database: ${e.message}`);
+      clearAdminCredentials();
+      setAdminUser(null);
+      setSession(null);
+      setAuthMessage(`⚠️ Could not verify access with the live team service: ${e.message}`);
     }
     setAdminLoading(false);
   }
@@ -1256,21 +1271,31 @@ export default function AdminHome() {
     queueCloudPublish('materials', payload.slug);
   }
 
-  // Lightweight credential probe (any admin-authed endpoint works). Only a
-  // definitive 401 counts as expired — offline/404 (worker not yet deployed)
-  // never blocks local editing. Result is cached for 60s.
-  const sessionCheckRef = useRef({ at: 0, ok: true });
+  // Re-check the authenticated live roster before every privileged write.
+  // No cached/static role, /changes probe, offline response, or 404 grants access.
   async function verifySession() {
-    const now = Date.now();
-    if (now - sessionCheckRef.current.at < 60000) return sessionCheckRef.current.ok;
+    const cleanEmail = String(session?.user?.email || getAdminEmail() || '').trim().toLowerCase();
+    if (!cleanEmail) return false;
     try {
-      const res = await fetch(`${APEX_KV_URL}/changes`, { headers: getAdminHeaders() }).catch(() => null);
-      const ok = !(res && res.status === 401);
-      sessionCheckRef.current = { at: now, ok };
-      if (!ok) setMessage('⚠️ Your login expired — please log in again. Your unsaved edits are kept as a draft.');
-      return ok;
+      const { ok, status, roles } = await fetchAdminRoles();
+      const liveRole = roles?.[cleanEmail];
+      if (ok && isAdminRole(liveRole)) {
+        registerRuntimeTeamMember(cleanEmail, { roleKey: liveRole });
+        setAdminUser({ email: cleanEmail, role: liveRole });
+        return true;
+      }
+      setAdminUser(null);
+      if (status === 401 || status === 403) {
+        clearAdminCredentials();
+        setSession(null);
+        setMustChangePassword(false);
+      }
+      setMessage('⚠️ Live team authorization could not be verified. This action was blocked; any unsaved changes remain a local draft.');
+      return false;
     } catch {
-      return true; // network trouble is not a session problem
+      setAdminUser(null);
+      setMessage('⚠️ The live team service is unavailable, so this action was blocked. Any unsaved changes remain a local draft.');
+      return false;
     }
   }
 
@@ -1282,7 +1307,6 @@ export default function AdminHome() {
       const result = await logoutEverywhere();
       if (result.ok && result.passcode) {
         saveAdminCredentials(getAdminEmail(), result.passcode);
-        sessionCheckRef.current = { at: 0, ok: true };
         setAuthMessage('✓ All other devices were logged out. Your new passcode was saved in this browser automatically.');
       } else {
         setAuthMessage(`⚠️ Could not log out everywhere: ${result.error || 'server error'} (needs the updated worker deployed).`);
@@ -1347,14 +1371,17 @@ export default function AdminHome() {
     setSelectedSlug(entry.slug);
   }
 
-  // Re-verify quietly when the tab regains focus (catches overnight logouts).
+  // Keep the displayed role fresh, and re-check immediately on tab focus.
+  // Privileged writes still do their own uncached verification below.
   useEffect(() => {
-    function onFocus() {
-      if (!session?.user?.id) return;
-      if (Date.now() - sessionCheckRef.current.at > 300000) verifySession();
-    }
-    window.addEventListener('focus', onFocus);
-    return () => window.removeEventListener('focus', onFocus);
+    if (!session?.user?.id) return undefined;
+    const refreshRole = () => { verifySession(); };
+    const timer = window.setInterval(refreshRole, 15000);
+    window.addEventListener('focus', refreshRole);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('focus', refreshRole);
+    };
   }, [session?.user?.id]);
 
   // SPREADSHEET MODE: save a batch of value rows. Each row follows the exact

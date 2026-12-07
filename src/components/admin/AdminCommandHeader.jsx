@@ -1,7 +1,7 @@
-import React from 'react';
-import ThemeCutout from '../ThemeCutout';
+import React, { useRef } from 'react';
 import { getDisplayName } from '../../utils/teamMembers';
 import { openAdminGuide } from './AdminGuide';
+import AdminDraftsPanel from './AdminDraftsPanel';
 
 const ROLE_EMOJI = {
   owner: '👑',
@@ -12,19 +12,6 @@ const ROLE_EMOJI = {
   value_editor: '💰',
   wiki_editor: '📖',
   fanart_editor: '🎨',
-};
-
-const SECTION_META = {
-  value: { icon: '💰', label: 'Value' },
-  values: { icon: '💰', label: 'Value' },
-  wiki: { icon: '📖', label: 'WIKI' },
-  map: { icon: '🗺️', label: 'Map' },
-  maps: { icon: '🗺️', label: 'Map' },
-  crate: { icon: '📦', label: 'Crate' },
-  crates: { icon: '📦', label: 'Crate' },
-  material: { icon: '🧪', label: 'Material' },
-  materials: { icon: '🧪', label: 'Material' },
-  unit: { icon: '🗿', label: 'Unit' },
 };
 
 export default function AdminCommandHeader({
@@ -47,29 +34,27 @@ export default function AdminCommandHeader({
   onSignOut,
 }) {
   const email = session?.user?.email;
+  const draftsPillRef = useRef(null);
+  const rawName = getDisplayName(email, true);
+  const cleanName = rawName.replace(/\s*\([^)]+\)\s*$/u, '').replace(/\s*[\u{1F300}-\u{1FAFF}\u2600-\u27BF]+$/u, '').trim() || rawName;
 
   return (
     <header className="admin-topbar command-center-header">
-      <ThemeCutout
-        variant="hacker"
-        floating
-        className="admin-topbar-cutout"
-      />
-
       <div className="admin-topbar-left">
         <div className="admin-brand-cluster">
           <span className="admin-live-dot" aria-hidden="true" />
           <span className="admin-topbar-title">APEX Editor</span>
-          <span className="admin-kv-pill" title="Edits are saved to the shared database and appear on both sites">LIVE SYNC</span>
         </div>
         <span className="admin-topbar-user">
-          {getDisplayName(email, true)} {ROLE_EMOJI[role] || '🔧'}{' '}
-          <span className="admin-role-tag">{role}</span>
+          <span className="admin-user-name">{cleanName}</span>
+          <span className="admin-role-tag">
+            <span aria-hidden="true">{ROLE_EMOJI[role] || '🔧'}</span> {role}
+          </span>
         </span>
       </div>
 
-      {/* Quick Mode Switcher */}
-      <div className="admin-command-pills">
+      {/* Desktop quick mode switcher (mobile & tablet use the unified pill rail below) */}
+      <div className="admin-command-pills" role="navigation" aria-label="Quick admin views">
         <button
           type="button"
           className={`admin-cmd-pill ${activeView === 'dashboard' ? 'active' : ''}`}
@@ -87,7 +72,7 @@ export default function AdminCommandHeader({
               setActiveView('values');
               setActiveTool('values');
             }}
-          title="Edit trade values one unit at a time"
+            title="Edit trade values one unit at a time"
           >
             💰 Values
           </button>
@@ -101,7 +86,7 @@ export default function AdminCommandHeader({
               setActiveView('values');
               setActiveTool('values');
             }}
-          title="Spreadsheet view: edit many values in a table at once"
+            title="Spreadsheet view: edit many values in a table at once"
           >
             📋 Spreadsheet
           </button>
@@ -112,9 +97,9 @@ export default function AdminCommandHeader({
             className={`admin-cmd-pill ${activeView === 'wiki' ? 'active' : ''}`}
             onClick={() => {
               setActiveView('wiki');
-              setActiveTool('wiki');
+              setActiveTool('units');
             }}
-          title="Edit unit stats, descriptions and images"
+            title="Edit unit stats, descriptions and images"
           >
             📖 WIKI
           </button>
@@ -127,92 +112,66 @@ export default function AdminCommandHeader({
         >
           🕒 History
         </button>
+        {(role === 'owner' || role === 'admin') && (
+          <>
+            <button
+              type="button"
+              className={`admin-cmd-pill ${activeView === 'bugs' ? 'active' : ''}`}
+              onClick={() => setActiveView('bugs')}
+              title="Review submitted bug reports"
+            >
+              🐛 Bug Reports
+            </button>
+            <button
+              type="button"
+              className={`admin-cmd-pill ${activeView === 'announcements' ? 'active' : ''}`}
+              onClick={() => setActiveView('announcements')}
+              title="Manage global site announcement banners"
+            >
+              📢 Announcements
+            </button>
+            <button
+              type="button"
+              className={`admin-cmd-pill ${activeView === 'bot' ? 'active' : ''}`}
+              onClick={() => setActiveView('bot')}
+              title="Configure the 24/7 Discord Gateway Bot, Honeypot, Automod, FAQ & Auto-Reactions"
+            >
+              🤖 Bot Dashboard
+            </button>
+          </>
+        )}
       </div>
 
       <div className="admin-topbar-actions">
         {draftEntries.length > 0 && (
           <div className="admin-drafts-wrap">
             <button
+              ref={draftsPillRef}
               type="button"
               className="admin-drafts-pill"
               onClick={() => setDraftsOpen((v) => !v)}
               title="Unsaved drafts and pending deletions in this browser"
+              aria-expanded={draftsOpen}
             >
               ✏️ {draftEntries.length} unsaved
             </button>
             {draftsOpen && (
-              <div className="admin-drafts-panel card">
-                <div className="admin-drafts-head">
-                  <strong>Not live yet (this browser)</strong>
-                  <button
-                    type="button"
-                    onClick={() => setDraftsOpen(false)}
-                    aria-label="Close drafts panel"
-                  >
-                    ✕
-                  </button>
-                </div>
-                <div className="admin-drafts-list" data-lenis-prevent>
-                  {draftEntries.map((entry) => {
-                    const meta = SECTION_META[entry.kind] || SECTION_META.value;
-                    return (
-                      <div
-                        key={`${entry.type}:${entry.kind}:${entry.slug}`}
-                        className="admin-drafts-row"
-                      >
-                        <span>
-                          {meta.icon} {entry.slug}
-                        </span>
-                        <span className="admin-drafts-row-actions">
-                          {entry.type === 'form' ? (
-                            <>
-                              <button
-                                type="button"
-                                onClick={() => openDraft(entry)}
-                                title="Open this editor to review and save"
-                              >
-                                ✏️ Open
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => discardDraft(entry)}
-                                title="Throw this draft away"
-                              >
-                                🗑️ Discard
-                              </button>
-                            </>
-                          ) : (
-                            <>
-                              <button
-                                type="button"
-                                onClick={() => publishPendingDelete(entry)}
-                                title="Apply this deletion to the live database"
-                              >
-                                🗑️ Make live
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => discardDraft(entry)}
-                                title="Cancel this deletion"
-                              >
-                                ↩️ Cancel
-                              </button>
-                            </>
-                          )}
-                        </span>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
+              <AdminDraftsPanel
+                anchorRef={draftsPillRef}
+                draftEntries={draftEntries}
+                onClose={() => setDraftsOpen(false)}
+                openDraft={openDraft}
+                discardDraft={discardDraft}
+                publishPendingDelete={publishPendingDelete}
+              />
             )}
           </div>
         )}
         <button type="button" className="admin-topbar-btn" onClick={openAdminGuide} title="Show the beginner quick start guide" aria-label="Show help guide">
-          ❓ Help
+          ❓ <span>Help</span>
         </button>
         <button type="button" className="admin-topbar-btn" onClick={onResetPassword} title="Change your own passcode">
-          🔒 Password
+          🔒 <span>Password</span>
         </button>
         <button type="button" className="admin-topbar-btn danger" onClick={onSignOut}>
           Logout

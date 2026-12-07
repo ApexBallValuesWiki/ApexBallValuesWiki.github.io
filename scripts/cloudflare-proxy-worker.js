@@ -25,7 +25,6 @@ const WORKER_CAPABILITIES = [
   'discord-bot-dashboard',
   'discord-bot-leveling',
   'discord-bot-wfl-reactions',
-  'exist-counts',
 ];
 
 // Browser origins permitted to call state-changing endpoints. Public GETs are
@@ -35,11 +34,9 @@ const WORKER_CAPABILITIES = [
 const ALLOWED_ORIGINS = new Set([
   'https://apexballvalueswiki.github.io',
   'https://zenithvalues.github.io',
-  // Preview / local development hosts. Without these a dev server or a preview
-  // deployment is CORS-blocked, the bundle fetch fails and the app silently
-  // falls back to the baked snapshot — which looked like "the databases are
-  // disconnected" (operator, 2026-11-12). Any *.github.io page of this project
-  // and localhost on any port are allowed; nothing else is.
+  // Preview / local development hosts. Keep these exact: allowing arbitrary
+  // *.github.io origins would let unrelated Pages sites pass the write-origin
+  // check. Vite's default dev and preview ports are 5173 and 4173.
   'http://localhost:5173',
   'http://localhost:4173',
   'http://127.0.0.1:5173',
@@ -51,12 +48,9 @@ const SESSION_TTL_MS = 8 * 60 * 60 * 1000;
 function isWriteMethod(method) { return method === 'POST' || method === 'DELETE' || method === 'PUT'; }
 function requestOrigin(request) { return request.headers.get('Origin') || ''; }
 function isAllowedOrigin(origin) {
-  if (!origin) return true; // non-browser client: not a CSRF vector
-  if (ALLOWED_ORIGINS.has(origin)) return true;
-  // Any localhost / 127.0.0.1 port (vite dev + preview) and any *.github.io
-  // origin, so a preview deploy can never be CORS-blocked.
-  return /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)
-    || /^https:\/\/[a-z0-9-]+\.github\.io$/i.test(origin);
+  // Non-browser clients (without Origin) are not a CSRF vector. Browser
+  // origins must match the explicit Apex, Test Realm, or local Vite allowlist.
+  return !origin || ALLOWED_ORIGINS.has(origin);
 }
 
 function originAllowed(request) {
@@ -144,7 +138,6 @@ let IN_MEMORY_BUG_REPORTS = null;
 let IN_MEMORY_ANNOUNCEMENTS_FALLBACK = null;
 let IN_MEMORY_MAINTENANCE_FALLBACK = null;
 let IN_MEMORY_FANART_FALLBACK = null;
-let IN_MEMORY_EXIST_FALLBACK = null;
 const IN_MEMORY_UNIT_IMAGES_FALLBACK = new Map();
 
 function syncImageAliases(incoming) {
@@ -171,268 +164,6 @@ async function findInlineImageFallback(env, slug) {
     }
   } catch { /* ignore fallback errors */ }
   return null;
-}
-
-// ---- LIVE EXIST COUNTS ------------------------------------------------------
-// Roblox does NOT publish in-game "X exist" numbers through any public API.
-// This worker accepts them from one of three AUTOMATIC publishers and
-// republishes them through the SINGLE existing 60s /status poll:
-//   1. push  — game-side HttpService / a bot POSTs /exist-counts/publish (HMAC)
-//   2. feed  — a public JSON/CSV URL polled by a free Cloudflare cron
-//   3. cloud — Roblox Open Cloud DataStore read with an owner-granted API key
-// With no source configured the worker publishes NO numbers. Nothing is
-// estimated, scraped from the in-game UI, or baked into the static site.
-const EXIST_KV_KEY = 'existCounts';
-const EXIST_META_KEY = 'existCountsMeta';
-const EXIST_MAX_ENTRIES = 1000;
-const EXIST_MAX_COUNT = 1_000_000_000_000;
-const EXIST_MAX_DROP = 0.5;               // refuse a >50% one-shot drop
-const EXIST_PUBLISH_SKEW_MS = 5 * 60 * 1000;
-const EXIST_META_CACHE = { at: 0, value: null };
-const EXIST_META_TTL_MS = 3000;
-
-export function normalizeExistSlug(raw) {
-  return String(raw || '').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 80);
-}
-
-function existNumeric(value) {
-  if (typeof value === 'number') return value;
-  if (typeof value !== 'string') return NaN;
-  const cleaned = value.trim().replace(/[,_\s]/g, '');
-  return /^\d+$/.test(cleaned) ? Number(cleaned) : NaN;
-}
-
-function existNumberFromRow(row) {
-  for (const key of ['count', 'exist', 'exists', 'existCount', 'exist_count', 'total', 'quantity', 'supply']) {
-    const n = existNumeric(row?.[key]);
-    if (Number.isFinite(n)) return n;
-  }
-  return NaN;
-}
-
-function collectExistPlain(obj, out) {
-  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return;
-  for (const [key, value] of Object.entries(obj)) {
-    // Keep the raw label until validateExistCounts can reject unsafe input
-    // (normalizing here would silently turn paths/markup into valid slugs).
-    const slug = String(key || '').trim();
-    if (!slug) continue;
-    const n = (value && typeof value === 'object') ? existNumberFromRow(value) : existNumeric(value);
-    if (Number.isFinite(n)) out[slug] = Math.trunc(n);
-  }
-}
-
-function collectExistArray(arr, out) {
-  for (const row of arr) {
-    if (!row || typeof row !== 'object') continue;
-    const slug = String(row.slug || row.key || row.id || row.unit || row.name || row.item || '').trim();
-    const n = existNumberFromRow(row);
-    if (slug && Number.isFinite(n)) out[slug] = Math.trunc(n);
-  }
-}
-
-function splitCsvLine(line) {
-  const out = [];
-  let cur = '';
-  let quoted = false;
-  for (let i = 0; i < line.length; i += 1) {
-    const ch = line[i];
-    if (ch === '"') {
-      if (quoted && line[i + 1] === '"') { cur += '"'; i += 1; }
-      else quoted = !quoted;
-    } else if (ch === ',' && !quoted) {
-      out.push(cur.trim());
-      cur = '';
-    } else cur += ch;
-  }
-  out.push(cur.trim());
-  return out;
-}
-
-function collectExistCsv(text, out) {
-  const lines = String(text).split(/\r?\n/).filter((line) => line.trim());
-  if (!lines.length) return;
-  const cells = splitCsvLine;
-  const head = cells(lines[0]).map((h) => h.toLowerCase());
-  const slugIdx = head.findIndex((h) => ['slug', 'unit', 'name', 'item', 'id', 'key'].includes(h));
-  const countIdx = head.findIndex((h) => ['count', 'exists', 'exist', 'existcount', 'exist_count', 'total', 'supply', 'quantity'].includes(h));
-  const start = slugIdx >= 0 && countIdx >= 0 ? 1 : 0;
-  const si = slugIdx >= 0 ? slugIdx : 0;
-  const ci = countIdx >= 0 ? countIdx : 1;
-  for (let i = start; i < lines.length; i += 1) {
-    const row = cells(lines[i]);
-    const slug = String(row[si] || '').trim();
-    const n = existNumeric(row[ci]);
-    if (slug && Number.isFinite(n)) out[slug] = Math.trunc(n);
-  }
-}
-
-/** Accept a plain map, {counts:{...}}, an array of rows, or CSV. */
-export function parseExistPayload(text) {
-  const result = { counts: {}, source: 'feed', at: null };
-  if (typeof text !== 'string' || !text.trim()) return { ...result, error: 'empty payload' };
-  const trimmed = text.trim();
-  if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
-    let parsed;
-    try { parsed = JSON.parse(trimmed); } catch { return { ...result, error: 'invalid JSON' }; }
-    if (Array.isArray(parsed)) collectExistArray(parsed, result.counts);
-    else if (parsed && typeof parsed === 'object') {
-      if (parsed.counts && typeof parsed.counts === 'object') collectExistPlain(parsed.counts, result.counts);
-      else if (Array.isArray(parsed.data)) collectExistArray(parsed.data, result.counts);
-      else if (parsed.data && typeof parsed.data === 'object') collectExistPlain(parsed.data, result.counts);
-      else collectExistPlain(parsed, result.counts);
-      if (typeof parsed.source === 'string') result.source = parsed.source.slice(0, 40);
-      if (typeof parsed.at === 'string') result.at = parsed.at.slice(0, 40);
-    } else return { ...result, error: 'unsupported JSON shape' };
-  } else {
-    collectExistCsv(trimmed, result.counts);
-  }
-  return result;
-}
-
-/** Integer-only, bounded, and guarded against a corrupted feed wiping data. */
-export function validateExistCounts(next, previous = {}, { allowReset = false } = {}) {
-  if (!next || typeof next !== 'object' || Array.isArray(next)) return { ok: false, error: 'counts must be an object' };
-  const entries = Object.entries(next);
-  if (!entries.length) return { ok: false, error: 'no counts supplied' };
-  if (entries.length > EXIST_MAX_ENTRIES) return { ok: false, error: 'too many entries' };
-  const clean = {};
-  for (const [rawSlug, rawCount] of entries) {
-    // Names may arrive as "ShowMan Ball"; spaces/case/hyphens are normalised,
-    // but anything else (quotes, slashes, HTML) is a malformed feed.
-    if (!/^[A-Za-z0-9 _-]{1,80}$/.test(String(rawSlug))) return { ok: false, error: `bad slug: ${rawSlug}` };
-    const slug = normalizeExistSlug(rawSlug);
-    if (!slug || !/^[a-z0-9_-]{1,80}$/.test(slug)) return { ok: false, error: `bad slug: ${rawSlug}` };
-    const n = existNumeric(rawCount);
-    if (!Number.isInteger(n) || n < 0 || n > EXIST_MAX_COUNT) return { ok: false, error: `bad count for ${slug}` };
-    const prev = previous?.[slug];
-    if (!allowReset && Number.isInteger(prev) && prev > 100 && n < prev * (1 - EXIST_MAX_DROP)) {
-      return { ok: false, error: `${slug} dropped ${prev} to ${n}; refusing a broken feed` };
-    }
-    clean[slug] = n;
-  }
-  return { ok: true, counts: clean };
-}
-
-function sameExistCounts(a, b) {
-  const ka = Object.keys(a || {});
-  const kb = Object.keys(b || {});
-  return ka.length === kb.length && ka.every((k) => a[k] === b[k]);
-}
-
-async function readExistState(env) {
-  const empty = { v: 0, at: null, source: 'none', counts: {} };
-  try {
-    const raw = env.APEX_OVERRIDES ? await env.APEX_OVERRIDES.get(EXIST_KV_KEY) : IN_MEMORY_EXIST_FALLBACK;
-    if (!raw) return empty;
-    const parsed = JSON.parse(raw);
-    if (!parsed || !parsed.counts || typeof parsed.counts !== 'object') return empty;
-    return {
-      v: Number(parsed.v) || 0,
-      at: parsed.at || null,
-      source: parsed.source || 'unknown',
-      counts: parsed.counts,
-    };
-  } catch { return empty; }
-}
-
-/** Tiny metadata so /status never has to read the full counts object. */
-async function readExistMeta(env) {
-  if (EXIST_META_CACHE.value && Date.now() - EXIST_META_CACHE.at < EXIST_META_TTL_MS) return EXIST_META_CACHE.value;
-  let meta = { v: 0, at: null, source: 'none', units: 0 };
-  try {
-    const raw = env.APEX_OVERRIDES ? await env.APEX_OVERRIDES.get(EXIST_META_KEY) : null;
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      meta = { v: Number(parsed.v) || 0, at: parsed.at || null, source: parsed.source || 'none', units: Number(parsed.units) || 0 };
-    } else {
-      const state = await readExistState(env);
-      meta = { v: state.v, at: state.at, source: state.source, units: Object.keys(state.counts).length };
-    }
-  } catch { /* neutral: clients simply show no numbers */ }
-  EXIST_META_CACHE.value = meta;
-  EXIST_META_CACHE.at = Date.now();
-  return meta;
-}
-
-/** Bumps the version ONLY when a count actually changed. */
-async function writeExistState(env, counts, source) {
-  const previous = await readExistState(env);
-  if (sameExistCounts(previous.counts, counts)) return { ...previous, unchanged: true };
-  const next = {
-    v: previous.v + 1,
-    at: new Date().toISOString(),
-    source: String(source || 'unknown').slice(0, 40),
-    counts,
-  };
-  const meta = { v: next.v, at: next.at, source: next.source, units: Object.keys(counts).length };
-  const serialized = JSON.stringify(next);
-  if (env.APEX_OVERRIDES) {
-    await env.APEX_OVERRIDES.put(EXIST_KV_KEY, serialized);
-    await env.APEX_OVERRIDES.put(EXIST_META_KEY, JSON.stringify(meta));
-  } else {
-    IN_MEMORY_EXIST_FALLBACK = serialized;
-  }
-  EXIST_META_CACHE.value = meta;
-  EXIST_META_CACHE.at = Date.now();
-  return next;
-}
-
-function existSafeEqual(a, b) {
-  if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false;
-  let diff = 0;
-  for (let i = 0; i < a.length; i += 1) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return diff === 0;
-}
-
-// Two publisher forms, both timestamp-bounded against replay:
-//   * X-Exist-Key  — plain shared key, for Luau/Roblox HttpService which has
-//                    no built-in HMAC. Server-only Script: not replicated.
-//   * X-Exist-Signature — HMAC-SHA256(timestamp + '.' + raw body), for bots.
-async function verifyExistPublish(request, env, rawBody) {
-  const secret = env.EXIST_PUBLISH_SECRET;
-  if (!secret) return false;
-  const ts = Number(request.headers.get('X-Exist-Timestamp'));
-  if (!Number.isFinite(ts) || Math.abs(Date.now() - ts) > EXIST_PUBLISH_SKEW_MS) return false;
-  const key = request.headers.get('X-Exist-Key') || '';
-  if (existSafeEqual(key, secret)) return true;
-  const sig = request.headers.get('X-Exist-Signature') || '';
-  const expected = await hmacHex(secret, `${ts}.${rawBody}`);
-  return existSafeEqual(sig, expected);
-}
-
-/** Called by the free Cloudflare cron. One small fetch, one conditional write. */
-export async function ingestExistFeed(env, fetchImpl = fetch) {
-  let text = null;
-  let source = 'cron';
-  try {
-    if (env.EXIST_FEED_URL) {
-      const res = await fetchImpl(env.EXIST_FEED_URL, { headers: { 'User-Agent': 'apex-exist-counts/1.0' } });
-      if (!res.ok) return { ok: false, reason: `feed_http_${res.status}` };
-      text = await res.text();
-      source = 'feed';
-    } else if (env.ROBLOX_API_KEY && env.ROBLOX_UNIVERSE_ID && env.EXIST_DATASTORE_NAME) {
-      const base = `https://apis.roblox.com/datastores/v1/universes/${encodeURIComponent(env.ROBLOX_UNIVERSE_ID)}/standard-datastores/datastore/entries/entry`;
-      const query = new URLSearchParams({
-        datastoreName: env.EXIST_DATASTORE_NAME,
-        scope: env.EXIST_DATASTORE_SCOPE || 'global',
-        key: env.EXIST_DATASTORE_KEY || 'ExistCounts',
-      });
-      const res = await fetchImpl(`${base}?${query}`, { headers: { 'x-api-key': env.ROBLOX_API_KEY } });
-      if (!res.ok) return { ok: false, reason: `opencloud_http_${res.status}` };
-      text = await res.text();
-      source = 'opencloud';
-    } else {
-      // Push-only installations do not need a cron at all.
-      return { ok: false, reason: 'no_source_configured' };
-    }
-  } catch { return { ok: false, reason: 'fetch_failed' }; }
-  const parsed = parseExistPayload(text);
-  if (parsed.error) return { ok: false, reason: parsed.error };
-  const check = validateExistCounts(parsed.counts, (await readExistState(env)).counts);
-  if (!check.ok) return { ok: false, reason: check.error };
-  const state = await writeExistState(env, check.counts, parsed.source || source);
-  return { ok: true, v: state.v, units: Object.keys(check.counts).length, unchanged: !!state.unchanged };
 }
 
 // ---- Per-isolate hot-path caches -------------------------------------------
@@ -1412,7 +1143,6 @@ function sanitizeBotLogEntry(raw) {
 function invalidateDataCaches() {
   PUBLIC_BODY_CACHE.clear();
   META_CACHE.at = 0; META_CACHE.value = null;
-  EXIST_META_CACHE.at = 0; EXIST_META_CACHE.value = null;
 }
 function invalidateCredentialCache() {
   CREDENTIAL_CACHE.at = 0; CREDENTIAL_CACHE.value = null;
@@ -1759,7 +1489,7 @@ export const TEAM_PUBLIC_NAMES = {
   'destroyha3@gmail.com': 'Nose',
 };
 
-// Only these two accounts may edit the Shiny O/C ranking.
+// Only the owner account may edit the Shiny O/C ranking.
 const OC_RANK_EDITORS = new Set(['gustavo.rb1410@gmail.com']);
 
 let TEAM_ROLES = { ...BASE_TEAM_ROLES };
@@ -1858,15 +1588,6 @@ const HIGH_VALUE_RARITIES = ['Shiny Transcendents', 'Shiny Omegas'];
 const AUTO_APPROVE_LIMIT = 5_000_000;
 
 export default {
-  async scheduled(event, env, ctx) {
-    env = withD1Storage(env);
-    try {
-      const job = ingestExistFeed(env);
-      if (ctx?.waitUntil) ctx.waitUntil(job);
-      else await job;
-    } catch { /* a failed cron must never affect request handling */ }
-  },
-
   async fetch(request, env, ctx) {
     env = withD1Storage(env);
     try {
@@ -1993,7 +1714,7 @@ async function handleRequest(request, env, ctx) {
   await ensureRoster(env, forceRoster);
 
   // CSRF: browsers always send Origin on cross-origin writes. Only the two
-  // official realms may mutate the shared database.
+  // official realms and explicitly allowed local-dev origins may mutate data.
   if (isWriteMethod(request.method) && !originAllowed(request)) {
     return new Response(JSON.stringify({ error: 'Origin not allowed' }), {
       status: 403, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
@@ -2026,7 +1747,6 @@ async function handleRequest(request, env, ctx) {
       const invites = raw ? JSON.parse(raw) : {};
       pendingInvites = Object.values(invites).filter((i) => i && i.expiresAt > Date.now()).length;
     } catch { /* ignore */ }
-    const existMeta = await readExistMeta(env);
     return jsonResponse({
       ok: true,
       version: WORKER_VERSION,
@@ -2044,11 +1764,6 @@ async function handleRequest(request, env, ctx) {
       provisionedAccounts: provisioned,
       rosterSize: Object.keys(TEAM_ROLES).length,
       pendingInvites,
-      existCounts: {
-        mode: env.EXIST_FEED_URL ? 'feed' : (env.ROBLOX_API_KEY ? 'opencloud' : (env.EXIST_PUBLISH_SECRET ? 'push' : 'none')),
-        v: existMeta.v,
-        units: existMeta.units,
-      },
       webhooks: Object.fromEntries(
         Object.entries(await summarizeDiscordWebhooks(env)).map(([k, info]) => [k, info.configured])
       ),
@@ -2097,47 +1812,6 @@ async function handleRequest(request, env, ctx) {
     return vRes;
   }
 
-  // LIVE EXIST COUNTS — public read (small JSON, ETag/304). The site only
-  // fetches the full map when /status reports a new existV.
-  if (path === '/exist-counts' && request.method === 'GET') {
-    const state = await readExistState(env);
-    const etag = `W/"e${state.v}"`;
-    const headers = { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'ETag': etag, 'Vary': 'Origin' };
-    if (request.headers.get('If-None-Match') === etag) return new Response(null, { status: 304, headers });
-    return new Response(JSON.stringify(state), { status: 200, headers });
-  }
-
-  // LIVE EXIST COUNTS — machine publisher. HMAC over timestamp + RAW body,
-  // or a timestamp-bounded shared key for Roblox HttpService.
-  if (path === '/exist-counts/publish' && request.method === 'POST') {
-    let raw = '';
-    try { raw = await request.text(); } catch { return jsonResponse({ error: 'Unreadable body' }, 400); }
-    if (!await verifyExistPublish(request, env, raw)) return jsonResponse({ error: 'Invalid publisher signature' }, 401);
-    const parsed = parseExistPayload(raw);
-    if (parsed.error) return jsonResponse({ error: parsed.error }, 422);
-    const previous = await readExistState(env);
-    const check = validateExistCounts(parsed.counts, previous.counts, {
-      allowReset: url.searchParams.get('allowReset') === '1',
-    });
-    if (!check.ok) return jsonResponse({ error: check.error }, 422);
-    const state = await writeExistState(env, check.counts, parsed.source || 'push');
-    // A new version should be visible to the next site poll, not held behind
-    // the short edge cache used by /status.
-    try {
-      const cache = globalThis.caches?.default;
-      const deleteJob = cache?.delete(statusCacheKey(request));
-      if (deleteJob && ctx?.waitUntil) ctx.waitUntil(deleteJob.catch(() => {}));
-      else if (deleteJob) await deleteJob;
-    } catch { /* edge cache is optional */ }
-    return jsonResponse({
-      ok: true,
-      v: state.v,
-      at: state.at,
-      units: Object.keys(check.counts).length,
-      unchanged: !!state.unchanged,
-    });
-  }
-
   // ONE consolidated status request replaces three independent 30-60s polls
   // (bundle version, maintenance, announcements). A single tab is elected
   // leader via BroadcastChannel and shares the result with the others.
@@ -2167,8 +1841,7 @@ async function handleRequest(request, env, ctx) {
     let announcements = [];
     try { announcements = publicData(await readAnnouncements(env)); } catch { /* empty list */ }
     const announceV = Number(meta.announceV) || 0;
-    const existMeta = await readExistMeta(env);
-    const etag = `W/"s${meta.v}:${maintenance.on ? 1 : 0}:${announceV}:${announcements.length}:${existMeta.v}"`;
+    const etag = `W/"s${meta.v}:${maintenance.on ? 1 : 0}:${announceV}:${announcements.length}"`;
     if (request.headers.get('If-None-Match') === etag) {
       return new Response(null, { status: 304, headers: { 'ETag': etag, 'Cache-Control': 'public, max-age=10, s-maxage=20, stale-while-revalidate=20', 'Vary': 'Origin' } });
     }
@@ -2180,10 +1853,6 @@ async function handleRequest(request, env, ctx) {
       maintenance,
       announcements,
       announceV,
-      existV: existMeta.v,
-      existAt: existMeta.at,
-      existSource: existMeta.source,
-      existUnits: existMeta.units,
     }), { status: 200, headers: { 'Content-Type': 'application/json', 'ETag': etag, 'Cache-Control': 'public, max-age=10, s-maxage=20, stale-while-revalidate=20', 'Vary': 'Origin' } });
     if (cache && ctx?.waitUntil) ctx.waitUntil(cache.put(sKey, statusRes.clone()).catch(() => {}));
     return statusRes;
@@ -2439,7 +2108,7 @@ async function handleRequest(request, env, ctx) {
     return jsonResponse({
       version: WORKER_VERSION,
       sessions: Boolean(env.APEX_SESSION_SECRET),
-      canEditRanks: OC_RANK_EDITORS.has(String(admin.email || '').toLowerCase()),
+      canEditRanks: admin.role === 'owner' && OC_RANK_EDITORS.has(String(admin.email || '').toLowerCase()),
       accounts: Object.entries(TEAM_ROLES).map(([email, role]) => {
         const seen = Number(presence[email]) || 0;
         return {
@@ -2513,15 +2182,15 @@ async function handleRequest(request, env, ctx) {
     return jsonResponse({ ok: true, email, action });
   }
 
-  // Shiny O/C ranking — public read, Owner + Hellfire write only.
+  // Shiny O/C ranking — public read; only the baseline Apex owner may write.
   if (path === '/oc-ranks' && request.method === 'GET') {
     let ranks = [];
     try { if (env.APEX_OVERRIDES) ranks = JSON.parse((await env.APEX_OVERRIDES.get('ocRanks')) || '[]'); } catch { ranks = []; }
     return jsonResponse({ ranks: Array.isArray(ranks) ? ranks : [] });
   }
   if (path === '/admin/oc-ranks' && request.method === 'POST') {
-    const admin = await authenticatedAdmin();
-    if (!admin || !OC_RANK_EDITORS.has(String(admin).toLowerCase())) return denyAdmin('forbidden', 403);
+    const admin = await requireAdminRole(['owner']);
+    if (!admin || !OC_RANK_EDITORS.has(String(admin.email || '').toLowerCase())) return denyAdmin('forbidden', 403);
     const payload = await request.json().catch(() => null);
     // A rank may be a single name or an array of names tied at one position.
     const ranks = Array.isArray(payload?.ranks)
@@ -4351,9 +4020,7 @@ function sanitizeBugExplanation(raw) {
         'POST /bug-reports/resolve': 'Mark reports resolved securely via KV',
         'POST /bug-reports/delete': 'Delete bug reports securely via KV',
         'GET /health': 'Deployment status: KV binding, session secret, version',
-        'GET /status': 'Consolidated version + maintenance + announcements + existV (one poll)',
-        'GET /exist-counts': 'Automatic per-unit exist counts (game feed / Open Cloud / publisher)',
-        'POST /exist-counts/publish': 'Timestamp-authenticated machine publisher for automatic exist counts',
+        'GET /status': 'Consolidated version + maintenance + announcements (one poll)',
         'GET /time': 'Same-origin UTC clock (no third-party time services)',
         'POST /session': 'Exchange editor credentials for a short-lived signed session',
         'GET /overrides/version': 'Tiny bundle version for conditional sync',
@@ -4376,9 +4043,9 @@ function sanitizeBugExplanation(raw) {
         'DELETE /overrides/:section/:slug': 'Remove ONE entry (value|wiki|map|crate|materials, admin only)',
         'GET /changes': 'Shared recent-changes feed (admin only)',
         'GET /history/:section/:slug': 'Per-unit edit history (powers public trends)',
-        'GET /oc-ranks': 'Public Shiny O/C ranking (Owner + Hellfire can edit)',
+        'GET /oc-ranks': 'Public Shiny O/C ranking (Apex owner can edit)',
         'POST /admin/roster': 'Create / remove / rename / re-role team accounts (owner only)',
-        'POST /admin/oc-ranks': 'Update the Shiny O/C ranking (Owner + Hellfire only)',
+        'POST /admin/oc-ranks': 'Update the Shiny O/C ranking (Apex owner only)',
         'GET /discord-bot/config': 'Read Gateway bot config (Admin/Owner or X-Bot-Secret)',
         'POST /discord-bot/config': 'Save Gateway bot config (Admin/Owner)',
         'GET /discord-bot/state': 'Read Gateway bot live status, guild channels/roles & logs (Admin/Owner)',

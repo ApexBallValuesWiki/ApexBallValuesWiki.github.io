@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { slugify } from '../../utils/slug';
 import { uploadUnitImage } from '../../utils/adminImage';
 import { compressImage } from '../../utils/adminSafety';
+import { AdminImageDrop } from './AdminParts';
 
 // Create a REAL material — stored as a WIKI row with kind:'material' so it
 // shows on the Materials pages without polluting unit lists.
@@ -53,10 +54,16 @@ export default function CreateMaterialForm({ session, onCreate, saving, existing
         <span>How to obtain (one per line)</span>
         <textarea className="admin-textarea" rows={2} value={obtainText} onChange={(e) => setObtainText(e.target.value)} placeholder={'e.g. Frozen Crate\nWave 40 rewards'} />
       </label>
-      <label className="admin-field full admin-upload-button">
-        🖼️ Material Image (optional)
-        <input type="file" accept="image/*" onChange={async (e) => { if (e.target.files?.[0]) setImageFile(await compressImage(e.target.files[0])); }} />
-      </label>
+      <div className="admin-field full">
+        <AdminImageDrop
+          file={imageFile}
+          onChange={setImageFile}
+          onClear={() => setImageFile(null)}
+          label="Material image (optional)"
+          buttonLabel="🖼️ Material Image"
+          alt="New material preview"
+        />
+      </div>
       <div className="admin-field full">
         <button type="submit" className="filled" disabled={saving}>🧪 Create Material</button>
       </div>

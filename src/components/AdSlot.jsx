@@ -1,73 +1,199 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  AD_CLIENT,
-  AD_SLOTS,
   areAdsAllowed,
-  ensureAdSenseScript,
-  adSenseScriptLoaded,
+  buildAdsterraBannerSrcDoc,
+  resolvePlacement,
 } from '../utils/ads';
 import { PRIVACY_CHANGE_EVENT } from '../utils/privacyChoices';
-import { applyAdSensePrivacySignals, CMP_STATE_EVENT } from '../utils/cmp';
+import './AdSlot.css';
 
-// One placement per page, one push per DOM node. Waiting for the library's
-// load event and never reusing a slot ID prevents the "TagError: X/Y" that
-// the old build reproduced on every production page.
-// TFAT=1 is a conservative child-treatment signal, NOT parental consent or a
-// replacement for a certified CMP. Before every push we apply the official
-// AdSense privacy signals: pauseAdRequests blocks the request until a
-// Google-certified CMP grants consent, and requestNonPersonalizedAds=1 makes
-// non-personalised ads the default for this mixed-age audience.
-// Ads are disabled in this build.
-export default function AdSlot({ placement = 'home', ready = true }) {
-  const slotId = AD_SLOTS[placement] || null;
+const MOBILE_MEDIA = '(max-width: 767px)';
+const EMPTY_AD_COLLAPSE_MS = 4000;
+
+function hasRenderedCreative(root) {
+  if (!root) return false;
+  for (const node of root.childNodes || []) {
+    if (node.nodeType === 3 && node.textContent?.trim()) return true;
+    if (node.nodeType === 1) {
+      const tag = node.tagName?.toUpperCase();
+      if (tag !== 'SCRIPT' && tag !== 'STYLE' && tag !== 'LINK' && tag !== 'NOSCRIPT') {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+export default function AdSlot({ placement = 'banner', ready = true, className = '' }) {
   const [allowed, setAllowed] = useState(false);
-  const pushedRef = useRef(false);
+  const [unavailable, setUnavailable] = useState(false);
+  const [isMobile, setIsMobile] = useState(() => (
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia(MOBILE_MEDIA).matches
+      : false
+  ));
+  const nativeContainerRef = useRef(null);
+  const bannerFrameRef = useRef(null);
+  const bannerCleanupRef = useRef(null);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return undefined;
+    const mq = window.matchMedia(MOBILE_MEDIA);
+    const onMatch = (e) => setIsMobile(Boolean(e.matches));
+    setIsMobile(mq.matches);
+    if (typeof mq.addEventListener === 'function') {
+      mq.addEventListener('change', onMatch);
+      return () => mq.removeEventListener('change', onMatch);
+    }
+    mq.addListener?.(onMatch);
+    return () => mq.removeListener?.(onMatch);
+  }, []);
+
+  const spec = useMemo(() => resolvePlacement(placement, isMobile), [placement, isMobile]);
 
   useEffect(() => {
     const update = () => {
-      const ok = Boolean(areAdsAllowed() && ready && slotId);
-      setAllowed(ok);
-      if (!ok) pushedRef.current = false;
-      if (ok) ensureAdSenseScript();
+      setAllowed(Boolean(areAdsAllowed() && ready && spec));
     };
     window.addEventListener('apex-ads-state', update);
     window.addEventListener(PRIVACY_CHANGE_EVENT, update);
-    window.addEventListener(CMP_STATE_EVENT, update);
-    window.addEventListener('apex-ads-script-loaded', update);
     update();
     return () => {
       window.removeEventListener('apex-ads-state', update);
       window.removeEventListener(PRIVACY_CHANGE_EVENT, update);
-      window.removeEventListener(CMP_STATE_EVENT, update);
-      window.removeEventListener('apex-ads-script-loaded', update);
     };
-  }, [ready, slotId]);
+  }, [ready, spec]);
 
   useEffect(() => {
-    if (!allowed || !slotId || !areAdsAllowed() || !adSenseScriptLoaded() || pushedRef.current) return;
-    pushedRef.current = true;
-    try {
-      applyAdSensePrivacySignals();
-      (window.adsbygoogle = window.adsbygoogle || []).push({});
-    } catch (error) {
-      pushedRef.current = false;
-      console.error('AdSense failed to push slot:', error);
-    }
-  }, [allowed, slotId]);
+    setUnavailable(false);
+  }, [allowed, spec?.id, spec?.key]);
 
-  if (!allowed) return null;
+  const watchForFill = useCallback((root, onEmpty) => {
+    if (!root || hasRenderedCreative(root)) return () => {};
+    let done = false;
+    let observer = null;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      window.clearTimeout(timer);
+      observer?.disconnect();
+    };
+    if (typeof MutationObserver === 'function') {
+      observer = new MutationObserver(() => {
+        if (hasRenderedCreative(root)) finish();
+      });
+      observer.observe(root, { childList: true, subtree: true, characterData: true });
+    }
+    const timer = window.setTimeout(() => {
+      if (done) return;
+      const filled = hasRenderedCreative(root);
+      finish();
+      if (!filled) onEmpty();
+    }, EMPTY_AD_COLLAPSE_MS);
+    return finish;
+  }, []);
+
+  useEffect(() => {
+    if (!allowed || !spec || spec.format !== 'native' || unavailable) return undefined;
+    const host = nativeContainerRef.current;
+    if (!host) return undefined;
+
+    // Ensure only one script instance runs per container mount
+    const existingScript = document.querySelector(`script[data-apex-adsterra-key="${spec.key}"]`);
+    if (existingScript) existingScript.remove();
+    host.innerHTML = '';
+
+    let active = true;
+    let stopWatch = () => {};
+
+    const script = document.createElement('script');
+    script.async = true;
+    if (spec.fetchPriority) script.setAttribute('fetchpriority', spec.fetchPriority);
+    script.setAttribute('data-cfasync', 'false');
+    script.setAttribute('data-apex-adsterra', 'true');
+    script.setAttribute('data-apex-adsterra-key', spec.key);
+    script.onload = () => {
+      if (!active) return;
+      stopWatch = watchForFill(host, () => {
+        if (active) setUnavailable(true);
+      });
+    };
+    script.onerror = () => {
+      if (active) setUnavailable(true);
+    };
+    script.src = spec.invokeUrl;
+    host.parentNode?.insertBefore(script, host);
+
+    return () => {
+      active = false;
+      stopWatch();
+      script.remove();
+      host.innerHTML = '';
+    };
+  }, [allowed, spec, unavailable, watchForFill]);
+
+  useEffect(() => () => {
+    bannerCleanupRef.current?.();
+    bannerCleanupRef.current = null;
+  }, [allowed, spec?.id, spec?.key]);
+
+  const handleBannerLoad = useCallback(() => {
+    bannerCleanupRef.current?.();
+    bannerCleanupRef.current = null;
+    try {
+      const frame = bannerFrameRef.current;
+      if (frame?.contentWindow?.__apexAdError) {
+        setUnavailable(true);
+        return;
+      }
+      const body = frame?.contentDocument?.body;
+      if (!body) return;
+      bannerCleanupRef.current = watchForFill(body, () => setUnavailable(true));
+    } catch {
+      /* Cross-origin frame errors leave the container visible as fallback. */
+    }
+  }, [watchForFill]);
+
+  const bannerSrcDoc = useMemo(() => (
+    allowed && spec?.format === 'iframe' ? buildAdsterraBannerSrcDoc(spec) : ''
+  ), [allowed, spec]);
+
+  if (!allowed || !spec || unavailable) return null;
+
   return (
-    <aside className="apex-ad-slot-wrapper" aria-label="Advertisement" style={{ margin: '64px auto', textAlign: 'center', width: '100%' }}>
-      <span style={{ display: 'block', marginBottom: 12, fontSize: 11, color: 'var(--text-dim)' }}>Advertisement</span>
-      <ins
-        className="adsbygoogle"
-        style={{ display: 'block' }}
-        data-ad-client={AD_CLIENT}
-        data-ad-slot={slotId}
-        data-ad-format="auto"
-        data-full-width-responsive="true"
-        data-tag-for-age-treatment="1"
-      />
+    <aside
+      className={['apex-ad-slot-wrapper', `apex-ad-${spec.format}`, className].filter(Boolean).join(' ')}
+      aria-label="Advertisement"
+      data-adsterra-placement={spec.id}
+      data-adsterra-key={spec.key}
+    >
+      <span className="apex-ad-label">Advertisement</span>
+      {spec.format === 'native' ? (
+        <div
+          id={spec.containerId}
+          ref={nativeContainerRef}
+          className="apex-ad-native-box"
+          data-apex-adsterra-container="true"
+        />
+      ) : (
+        <div
+          className="apex-ad-banner-frame"
+          style={{ width: spec.width, height: spec.height }}
+        >
+          <iframe
+            ref={bannerFrameRef}
+            title={`Advertisement (${spec.width}x${spec.height})`}
+            srcDoc={bannerSrcDoc}
+            width={spec.width}
+            height={spec.height}
+            sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-forms allow-top-navigation-by-user-activation"
+            referrerPolicy="strict-origin-when-cross-origin"
+            scrolling="no"
+            frameBorder="0"
+            onLoad={handleBannerLoad}
+          />
+        </div>
+      )}
     </aside>
   );
 }

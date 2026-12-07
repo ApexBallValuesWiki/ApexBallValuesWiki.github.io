@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { OPERATOR, LAST_UPDATED } from '../data/operator';
 import './Legal.css';
+import KineticText from '../components/KineticText';
 
 // About is deliberately static and factual. It exists so visitors, parents
 // and reviewers can see who runs this site and what it actually contains
@@ -10,7 +11,7 @@ export default function About() {
     <main className="legal-page">
       <header className="legal-header">
         <p className="legal-kicker">APEX WIKI &amp; VALUES</p>
-        <h1>About this site</h1>
+        <KineticText as="h1" text="About this site" />
         <p className="legal-lead">
           A free, fan-made reference for the Roblox experience Ball Tower Defense. Who we are, what we publish, and what we do not collect.
         </p>
@@ -40,19 +41,18 @@ export default function About() {
 
       <section id="data" className="legal-section">
         <h2>4. Your data</h2>
-        <p>Public visitors have no accounts and nothing to sign up for. We do not run analytics, advertising identifiers, third-party fonts, third-party image hosts, or free-text contact forms. Optional on-device statistics are <strong>off by default</strong> and stay in your browser. Essential settings (appearance, accessibility, offline cache, game progress) are stored locally.</p>
+        <p>Public visitors have no accounts and nothing to sign up for. APEX does not operate analytics or visitor profiles, and it does not use third-party fonts or image hosts. Optional on-device statistics are off until you opt in and stay in your browser. AdsTerra ads may load automatically on eligible content routes; the provider may process the request under its own policies. Essential settings (appearance, accessibility, offline cache, game progress) are stored locally.</p>
         <p>You can change or withdraw optional choices at any time from "Privacy choices" in the footer. Full details are in the <Link to="/privacy">Privacy policy</Link> and <Link to="/cookies">Cookie notice</Link>.</p>
       </section>
 
       <section id="free" className="legal-section">
         <h2>5. Cost and advertising</h2>
-        <p>The site is free to use and has no paid tier, subscriptions, purchases or premium features. <strong>Advertising is currently disabled on both the public site and the Test Realm</strong>; no advertising script, cookie or request is loaded.</p>
-        <p>If advertising is enabled after approval, it will only ever run behind a Google-certified consent platform, Google's own free "Privacy &amp; messaging" CMP, and only for visitors who consent. Personalised advertising will not be targeted at children. An <code>ads.txt</code> file exists for publisher verification; its presence does not enable ads.</p>
+        <p>The site is free to use and has no paid tier, subscriptions, purchases or premium features. Display ads are provided by <strong>AdsTerra</strong> automatically on allow-listed content routes on the public site and Test Realm when maintenance is confirmed clear. Legal, contact, theme-editor, and admin routes are excluded. Privacy choices controls optional statistics only, not advertising.</p>
       </section>
 
       <section id="families" className="legal-section">
         <h2>6. Children and families</h2>
-        <p>This is a mixed-age site about a game played by children and teenagers. It is designed so a child can use it without giving us personal data: no accounts, no chat, no free-text submissions, no behavioural advertising and no optional statistics before consent. A parent or guardian should still help younger children with external links to Roblox, Discord and YouTube.</p>
+        <p>This is a mixed-age site about a game played by children and teenagers. It has no visitor accounts, chat, or free-text submissions. AdsTerra ads may load automatically; a parent or guardian should review the provider’s policies and help younger children with external links to Roblox, Discord and YouTube. The provider’s policies govern its processing after a request is sent.</p>
         <p>Parents or guardians may request access to, correction of, or deletion of any information they believe was submitted, using the contact below. We answer within {OPERATOR.sla}, free of charge, worldwide.</p>
       </section>
 

@@ -1,48 +1,72 @@
 import { useEffect, useState } from 'react';
-import { canEditValue, canEditWiki } from '../utils/adminForms';
-import { TEAM_MEMBERS } from '../utils/teamMembers';
+import { getAdminCredentials, getAdminEmail, getAdminSessionToken, saveAdminRole, clearAdminCredentials } from '../utils/adminSession';
+import { registerRuntimeTeamMember } from '../utils/teamMembers';
 import { APEX_KV_URL, getAdminHeaders } from '../utils/apexClient';
-import { getAdminCredentials, getAdminSessionToken } from '../utils/adminSession';
 
-const ADMIN_ROLES = new Set(['owner', 'admin_plus', 'admin', 'lead_value_editor', 'lead_wiki_editor', 'value_editor', 'wiki_editor', 'editor']);
+const ADMIN_ROLES = new Set(['owner', 'admin', 'editor']);
 export function isAdminRole(role) {
-  if (!role) return false;
-  return ADMIN_ROLES.has(role.toLowerCase()) || canEditValue(role) || canEditWiki(role);
+  return ADMIN_ROLES.has(String(role || '').trim().toLowerCase());
 }
 
 const NOT_LOGGED_IN = { loading: false, isAdmin: false, role: null, email: null };
-const CHECK_INTERVAL_MS = 60000;
+const VERIFY_INTERVAL_MS = 15000;
 let verification = null;
 let cached = null;
 
-// Shared across all hook instances: Header, mobile nav, announcements and App
-// must not each trigger a separate verification on every render. This is a UI
-// gate only: public static files still need real server/edge access control.
-async function verifySavedCredentials() {
-  let email;
-  let passcode;
-  try {
-    const credentials = getAdminCredentials();
-    email = credentials.email;
-    passcode = credentials.passcode;
-  } catch { return NOT_LOGGED_IN; }
+/**
+ * Verify the current browser credential against the live authenticated Worker
+ * roster. A stored/static role is never a fallback: network errors, 404s,
+ * malformed payloads and missing roster entries all fail closed.
+ */
+async function verifySavedCredentials({ force = false } = {}) {
+  const email = getAdminEmail();
+  const { passcode } = getAdminCredentials();
   const token = getAdminSessionToken();
-  const member = TEAM_MEMBERS[email];
-  if (!member || (!token && (!passcode || passcode === 'apex2026'))) return NOT_LOGGED_IN;
+  if (!email || (!token && !passcode)) return NOT_LOGGED_IN;
+
   const key = `${email}\0${token || passcode}`;
-  if (cached?.key === key && Date.now() < cached.expires) return cached.result;
+  if (!force && cached?.key === key && Date.now() < cached.expires) return cached.result;
   if (verification?.key === key) return verification.promise;
 
   const promise = (async () => {
-    // /changes is an existing authenticated endpoint on the currently deployed
-    // worker. Check the server, never merely trust a locally stored password.
-    const response = await fetch(`${APEX_KV_URL}/changes`, {
+    const response = await fetch(`${APEX_KV_URL}/roles`, {
       headers: getAdminHeaders(),
       cache: 'no-store',
     }).catch(() => null);
-    if (response?.body) response.body.cancel().catch(() => {});
-    const result = response?.ok ? { loading: false, isAdmin: true, role: member.roleKey, email } : NOT_LOGGED_IN;
-    cached = { key, result, expires: Date.now() + (response?.ok ? CHECK_INTERVAL_MS : 5000) };
+
+    if (!response?.ok) {
+      if (response?.status === 401 || response?.status === 403) clearAdminCredentials();
+      const result = NOT_LOGGED_IN;
+      cached = { key, result, expires: Date.now() + 3000 };
+      return result;
+    }
+
+    const rolesMap = await response.json().catch(() => null);
+    if (!rolesMap || typeof rolesMap !== 'object' || Array.isArray(rolesMap)) {
+      const result = NOT_LOGGED_IN;
+      cached = { key, result, expires: Date.now() + 3000 };
+      return result;
+    }
+
+    const normalized = Object.fromEntries(
+      Object.entries(rolesMap).map(([rawEmail, rawRole]) => [
+        String(rawEmail).trim().toLowerCase(),
+        String(rawRole || '').trim().toLowerCase(),
+      ]),
+    );
+    const liveRole = normalized[email];
+    if (!isAdminRole(liveRole)) {
+      const result = NOT_LOGGED_IN;
+      cached = { key, result, expires: Date.now() + 3000 };
+      return result;
+    }
+
+    // These are UI/display caches populated only from the authenticated live
+    // response. They are not consulted as proof of authorization.
+    saveAdminRole(liveRole);
+    registerRuntimeTeamMember(email, { roleKey: liveRole });
+    const result = { loading: false, isAdmin: true, role: liveRole, email };
+    cached = { key, result, expires: Date.now() + VERIFY_INTERVAL_MS };
     return result;
   })().finally(() => { if (verification?.key === key) verification = null; });
   verification = { key, promise };
@@ -51,7 +75,7 @@ async function verifySavedCredentials() {
 
 export function notifyAdminAuthChange() {
   cached = null;
-  window.dispatchEvent(new CustomEvent('apex-admin-auth-changed'));
+  if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('apex-admin-auth-changed'));
 }
 
 export function useAdminStatus() {
@@ -59,23 +83,29 @@ export function useAdminStatus() {
   useEffect(() => {
     let active = true;
     let generation = 0;
-    const refresh = async () => {
+    const refresh = async (force = false) => {
       const check = ++generation;
-      const result = await verifySavedCredentials();
+      const result = await verifySavedCredentials({ force });
       if (active && check === generation) setState(result);
     };
     const onStorage = (event) => {
-      if (!event.key || event.key === 'apex-admin-email-v1' || event.key === 'apex-admin-passcode-v1' || event.key === 'apex-admin-session-v1') refresh();
+      if (!event.key || ['apex-admin-email-v1', 'apex-admin-passcode-v1', 'apex-admin-session-v1', 'apex-admin-expires-v1'].includes(event.key)) {
+        cached = null;
+        refresh(true);
+      }
     };
-    refresh();
-    const timer = window.setInterval(refresh, CHECK_INTERVAL_MS);
-    window.addEventListener('apex-admin-auth-changed', refresh);
+    const onFocus = () => refresh(true);
+    refresh(true);
+    const timer = window.setInterval(() => refresh(true), VERIFY_INTERVAL_MS);
+    window.addEventListener('apex-admin-auth-changed', onFocus);
     window.addEventListener('storage', onStorage);
+    window.addEventListener('focus', onFocus);
     return () => {
       active = false;
       window.clearInterval(timer);
-      window.removeEventListener('apex-admin-auth-changed', refresh);
+      window.removeEventListener('apex-admin-auth-changed', onFocus);
       window.removeEventListener('storage', onStorage);
+      window.removeEventListener('focus', onFocus);
     };
   }, []);
   return state;

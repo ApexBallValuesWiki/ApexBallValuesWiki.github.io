@@ -50,7 +50,6 @@
     color-mix(in srgb, var(--section-accent, var(--accent, #ffffff)) 18%, transparent) 0%,
     transparent 68%
   );
-  animation: shader-drift calc(18s / var(--theme-speed, 1)) ease-in-out infinite alternate;
 }
 
 .shader-mesh-orb.orb-b {

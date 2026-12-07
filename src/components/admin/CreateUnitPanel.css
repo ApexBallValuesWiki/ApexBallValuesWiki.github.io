@@ -1,12 +1,12 @@
-/* CreateUnitPanel.css — Dedicated, rich unit creation suite for Admin Studio */
+/* CreateUnitPanel.css — Unified Admin Studio unit creation card */
 
 .create-unit-panel {
-  background: var(--bg-card, rgba(10, 10, 14, 0.94));
-  border: 1px solid var(--border-strong, rgba(255, 255, 255, 0.35));
-  border-radius: var(--radius-lg, 22px);
+  background: var(--adm-surface, var(--bg-card));
+  border: 1px solid var(--adm-line-strong, var(--border-strong));
+  border-radius: var(--radius-lg, 18px);
   padding: 24px;
   margin: 20px 0;
-  box-shadow: var(--glow-strong, 0 20px 50px rgba(0, 0, 0, 0.5));
+  box-shadow: var(--adm-shadow, var(--glow-strong));
   display: flex;
   flex-direction: column;
   gap: 20px;
@@ -18,7 +18,7 @@
   justify-content: space-between;
   gap: 16px;
   flex-wrap: wrap;
-  border-bottom: 1px solid var(--border, rgba(255, 255, 255, 0.12));
+  border-bottom: 1px solid var(--adm-line, var(--border));
   padding-bottom: 16px;
 }
 
@@ -32,14 +32,14 @@
   margin: 0;
   font-size: 1.25rem;
   font-weight: 900;
-  color: var(--text, #ffffff);
+  color: var(--text);
   display: flex;
   align-items: center;
   gap: 10px;
 }
 
 .cup-title span {
-  color: var(--text-dim, #bfbfbf);
+  color: var(--text-dim);
   font-size: 0.82rem;
   font-weight: 600;
 }
@@ -64,20 +64,19 @@
   justify-content: center;
   gap: 12px;
   padding: 20px 14px;
-  background: var(--bg-elevated, #12121c);
-  border: 2px dashed var(--border, rgba(255, 255, 255, 0.22));
-  border-radius: var(--radius-md, 16px);
+  background: var(--adm-surface-2, var(--bg-elevated));
+  border: 1.5px dashed var(--adm-line-strong, var(--border-strong));
+  border-radius: var(--radius, 14px);
   text-align: center;
-  transition: transform 0.2s ease, opacity 0.2s ease, background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease, filter 0.2s ease;
+  transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
   cursor: pointer;
   min-height: 180px;
 }
 
 .cup-image-drop:hover,
 .cup-image-drop.dragging {
-  border-color: var(--accent, var(--c-info));
-  background: var(--bg-card-hover, #181824);
-  box-shadow: var(--glow-soft);
+  border-color: var(--adm-accent, var(--accent));
+  background: color-mix(in srgb, var(--adm-accent, var(--accent)) 10%, var(--adm-surface-2, var(--bg-elevated)));
 }
 
 .cup-preview-img {
@@ -85,25 +84,26 @@
   height: 110px;
   object-fit: contain;
   border-radius: var(--radius-sm, 10px);
-  background: var(--bg, #000000);
-  border: 1px solid var(--border);
+  background: var(--adm-input, var(--bg));
+  border: 1px solid var(--adm-line, var(--border));
 }
 
 .cup-upload-btn {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   padding: 8px 14px;
-  background: var(--accent, var(--c-info));
-  color: var(--accent-inverse, #000000);
-  border-radius: var(--radius-pill, 999px) !important;
-  font-weight: 800;
-  font-size: 0.75rem;
+  background: var(--adm-accent, var(--accent));
+  color: var(--adm-accent-ink, var(--accent-inverse));
+  border-radius: var(--radius-sm, 10px);
+  font-weight: 900;
+  font-size: 0.76rem;
   cursor: pointer;
-  transition: transform 0.2s ease, opacity 0.2s ease, background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease, filter 0.2s ease;
+  transition: filter 0.18s ease;
 }
 
 .cup-upload-btn:hover {
-  filter: brightness(1.15);
-  box-shadow: var(--glow-soft);
+  filter: brightness(1.08);
 }
 
 .cup-upload-btn input[type="file"] {
@@ -113,7 +113,7 @@
 .cup-fields {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 16px;
+  gap: 14px;
 }
 
 .cup-field {
@@ -123,59 +123,61 @@
 }
 
 .cup-field span {
-  font-size: 0.75rem;
+  font-size: 0.72rem;
   font-weight: 800;
   text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--text-dim, #bfbfbf);
+  letter-spacing: 0.06em;
+  color: var(--text-dim);
 }
 
 .cup-field input,
 .cup-field select {
   width: 100%;
-  padding: 10px 14px;
-  background: var(--bg-elevated, #12121c);
-  border: 1px solid var(--border, rgba(255, 255, 255, 0.18));
-  border-radius: var(--radius-pill, 999px) !important;
-  color: var(--text, #ffffff);
+  min-height: 40px;
+  padding: 9px 12px;
+  background: var(--adm-input, var(--bg-elevated));
+  border: 1px solid var(--adm-line-strong, var(--border));
+  border-radius: var(--radius-sm, 10px);
+  color: var(--text);
   font-weight: 700;
   font-size: 0.88rem;
-  transition: transform 0.2s ease, opacity 0.2s ease, background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease, filter 0.2s ease;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
   box-sizing: border-box;
 }
 
 .cup-field input:focus,
 .cup-field select:focus {
   outline: none;
-  border-color: var(--border-strong, #ffffff);
-  box-shadow: var(--glow-soft);
+  border-color: var(--adm-accent, var(--accent));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--adm-accent, var(--accent)) 18%, transparent);
 }
 
 .cup-actions {
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 12px;
+  gap: 10px;
   flex-wrap: wrap;
-  border-top: 1px solid var(--border, rgba(255, 255, 255, 0.12));
+  border-top: 1px solid var(--adm-line, var(--border));
   padding-top: 16px;
 }
 
 .cup-btn {
-  padding: 12px 24px;
-  border-radius: var(--radius-pill, 999px) !important;
-  font-weight: 900;
-  font-size: 0.9rem;
+  min-height: 40px;
+  padding: 9px 18px;
+  border-radius: var(--radius-sm, 10px);
+  font-weight: 800;
+  font-size: 0.86rem;
   cursor: pointer;
-  transition: transform 0.2s ease, opacity 0.2s ease, background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease, filter 0.2s ease;
+  transition: filter 0.18s ease, border-color 0.18s ease;
   display: inline-flex;
   align-items: center;
   gap: 8px;
 }
 
 .cup-btn.cancel {
-  background: var(--bg-elevated);
-  border: 1px solid var(--border);
+  background: var(--adm-surface-2, var(--bg-elevated));
+  border: 1px solid var(--adm-line-strong, var(--border));
   color: var(--text-dim);
 }
 
@@ -185,14 +187,12 @@
 }
 
 .cup-btn.submit {
-  background: linear-gradient(135deg, var(--accent, var(--c-info)), #a05aff);
-  border: 1px solid var(--border-strong);
-  color: #ffffff;
-  box-shadow: var(--glow-soft);
+  background: var(--adm-accent, var(--accent));
+  border: 1px solid var(--adm-accent, var(--accent));
+  color: var(--adm-accent-ink, var(--accent-inverse));
+  font-weight: 900;
 }
 
 .cup-btn.submit:hover {
-  transform: translateY(-2px);
-  box-shadow: var(--glow-strong);
-  filter: brightness(1.12);
+  filter: brightness(1.08);
 }

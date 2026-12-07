@@ -1,7 +1,7 @@
 .stat-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 14px;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 18px;
 }
 
 .stat-box {
@@ -11,26 +11,26 @@
   border: 1px solid rgba(255, 255, 255, 0.09);
   border-radius: var(--radius, 14px) !important;
   box-shadow: var(--surface-refraction);
-  padding: 18px 14px;
+  padding: 26px 20px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 5px;
+  gap: 8px;
   text-align: center;
+  min-height: 118px;
 }
 
 .stat-value {
-  font-size: 1.38rem;
-  font-weight: 900;
-  font-family: var(--font-mono);
-  font-variant-numeric: tabular-nums;
+  font-size: 1.95rem;
+  font-weight: 800;
+  font-family: var(--font);
   letter-spacing: -0.025em;
   color: var(--text);
 }
 
 .stat-label {
-  font-size: 0.68rem;
+  font-size: 0.78rem;
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.06em;
@@ -104,4 +104,184 @@
   font-size: 0.74rem;
   font-weight: 600;
   color: var(--text-faint);
+}
+
+/* ============================================================================
+   UNIT VALUE PAGE — 2026-11-12 overhaul
+   One board of three panels (value / behaviour / signals) + a meta footer.
+   ========================================================================== */
+.vud-board {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  margin-top: 22px;
+}
+
+.vud-panel {
+  padding: 18px 20px 20px;
+  border-radius: var(--radius-lg, 18px);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.028) 0%, transparent 100%),
+    var(--bg-card, #050507);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  box-shadow: var(--surface-refraction);
+}
+
+.vud-panel-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.vud-panel-kicker {
+  font-size: 0.68rem;
+  font-weight: 900;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--rarity-accent, var(--accent, #ffffff));
+}
+
+.vud-panel-note {
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--text-faint);
+}
+
+/* Value tiles */
+.vud-stat {
+  align-items: flex-start;
+  text-align: left;
+  gap: 3px;
+  padding: 16px 18px;
+  min-height: 96px;
+}
+
+.vud-stat .stat-value {
+  font-size: 1.5rem;
+}
+
+.vud-stat .stat-label {
+  order: -1;
+  margin-bottom: 2px;
+}
+
+.vud-stat-exact {
+  font-size: 0.66rem;
+  font-weight: 600;
+  color: var(--text-faint);
+  letter-spacing: 0.01em;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Behaviour strips: the shared container already spaces them evenly. */
+.vud-panel .apex-behaviour-pills {
+  gap: 10px;
+}
+
+.vud-panel .uv-status-strip {
+  padding: 10px 14px;
+  font-size: 0.78rem;
+  border-radius: var(--radius-sm, 12px);
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.vud-panel .apex-behaviour-dot {
+  width: 8px;
+  height: 8px;
+}
+
+/* Signals */
+.vud-panel .vud-bars {
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  box-shadow: none;
+  gap: 18px;
+}
+
+/* Origin badge in the hero */
+.origin-badge {
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+
+/* Footer */
+.vud-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 20px;
+  flex-wrap: wrap;
+  padding: 2px 4px 8px;
+}
+
+.vud-foot-links {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--text-faint);
+  flex-wrap: wrap;
+}
+
+.vud-foot-links a {
+  color: var(--text-dim);
+  text-decoration: none;
+  border-bottom: 1px dotted transparent;
+}
+
+.vud-foot-links a:hover,
+.vud-foot-links a:focus-visible {
+  color: #ffffff;
+  border-bottom-color: rgba(255, 255, 255, 0.4);
+}
+
+.vud-foot .vud-updated { margin: 0; }
+
+@media (max-width: 720px) {
+  .vud-panel { padding: 15px 15px 17px; }
+  .vud-stat { min-height: 0; padding: 13px 14px; }
+  .vud-stat .stat-value { font-size: 1.25rem; }
+}
+
+/* ---- centered page rail + one pillow on the unit page ----------------- */
+.vud-page {
+  width: 100%;
+  max-width: 820px;
+  margin-inline: auto;
+}
+
+.vud-pillow-panel {
+  display: block;
+  padding: 0;
+  border: none;
+  background: none;
+}
+
+.vud-board .uv-pillow-detail {
+  font-size: 1rem;
+  padding: 6px 18px;
+}
+
+.vud-board .uv-pillow-detail .uv-stat-row {
+  padding: 11px 0;
+  min-height: 40px;
+}
+
+.vud-board .uv-pillow-detail .uv-stat-row { padding: 12px 6px; }
+.vud-board .uv-pillow-detail .uv-stat-label { font-size: 0.86rem; }
+.vud-board .uv-pillow-detail .uv-stat-amount { font-size: 1.5rem; }
+.vud-board .uv-pillow-detail .uv-signal-value strong { font-size: 0.9rem; }
+.vud-board .uv-pillow-detail .uv-signal-bar { flex: 0 0 84px; width: 84px; height: 8px; }
+
+@media (max-width: 640px) {
+  .vud-board .uv-pillow-detail .uv-stat-amount { font-size: 1rem; }
+  .vud-board .uv-pillow-detail .uv-signal-bar { flex: 0 0 36px; width: 36px; }
 }

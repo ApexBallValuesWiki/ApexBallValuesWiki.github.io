@@ -4,22 +4,37 @@ import RestorePublishButton from './RestorePublishButton';
 import { compressImage } from '../../utils/adminSafety';
 import UnitIcon from '../UnitIcon';
 import ThemeCutout from '../ThemeCutout';
+import KineticText from '../KineticText';
 import Dropdown from '../Dropdown';
 import ValueTrendGraph from '../ValueTrendGraph';
-import { DEMAND_LABELS, SCARCITY_LABELS, getRarityGlow, isShinyRarity, UNIT_RARITIES } from '../../data/taxonomy';
+import { DEMAND_LABELS, SCARCITY_LABELS, DEMAND_COLORS, SCARCITY_COLORS, getRarityGlow, isShinyRarity, UNIT_RARITIES } from '../../data/taxonomy';
 import { upgradeToForm, ensureArray, linesToObject, objectToLines } from '../../utils/adminForms';
 import { computeTradeValue } from '../../utils/calculator';
 import { parseCompactRange, formatRangeForInput, formatSiteNumber, isSpecialBaseValue } from '../../utils/formatNumber';
 import { getDisplayName } from '../../utils/teamMembers';
+import { OVERPAY_OPTIONS, UNDERPAY_OPTIONS, OVERPAY_COLORS, UNDERPAY_COLORS } from '../../utils/overpayOptions';
 import EditorLeaderboard from './EditorLeaderboard';
 import { UNIT_TAGS, normalizeUnitTag } from '../../utils/originTag';
+import { collectImageCandidates } from '../../utils/localAssets';
+import { getPublicUnitIcon, getUnitIcon } from '../../data/unitIcons';
 
 const TRENDS = [
   { value: 'stable', label: 'Stable' },
   { value: 'rising', label: 'Rising' },
+  { value: 'slowly_rising', label: 'Slowly Rising' },
+  { value: 'slowly_dropping', label: 'Slowly Dropping' },
   { value: 'falling', label: 'Dropping' },
   { value: 'fluctuating', label: 'Fluctuating' },
 ];
+
+const TREND_COLORS = {
+  rising: '#34d399',
+  slowly_rising: '#86efac',
+  stable: '#e5e7eb',
+  slowly_dropping: '#fca5a5',
+  falling: '#f87171',
+  fluctuating: '#fbbf24',
+};
 
 const RARITY_OPTIONS = [
   { value: 'all', label: 'All units' },
@@ -29,7 +44,8 @@ const RARITY_OPTIONS = [
 
 // Persist admin logs to localStorage so they survive refreshes
 const ADMIN_LOG_KEY = 'apex-admin-log-v1';
-const MAX_LOG_ENTRIES = 200;
+// Local, on-device log mirror. Was 200 (operator: "Logs display more than 200").
+const MAX_LOG_ENTRIES = 1000;
 
 export function loadPersistedLogs() {
   try {
@@ -96,16 +112,19 @@ export function AuthPanel({ title, message, children }) {
         className="admin-auth-cutout"
       />
       <p className="admin-kicker">Testing Admin Portal · Command Access</p>
-      <h1>{title}</h1>
+      <KineticText as="h1" text={title} />
       <AdminMessage message={message} />
       {children}
     </section>
   );
 }
 
-export function EditorTitle({ unit, label, live, dirty, wikiRows = [], imageMap = {} }) {
+export function EditorTitle({ unit, label, live, dirty, wikiRows = [], imageMap = {}, meta = null, accent = null }) {
   const safeUnit = unit || { slug: 'ball', name: 'Ball', rarity: 'Normie', type: 'DPS' };
-  const glow = safeUnit.rarity ? getRarityGlow(safeUnit.rarity) : 'var(--accent)';
+  const glow = accent || (safeUnit.rarity ? getRarityGlow(safeUnit.rarity) : 'var(--accent)');
+  // `meta` overrides the "<rarity> · <type>" line. Crates, maps, materials and
+  // skins are NOT units, so they must never claim to be a rarity + unit.
+  const metaText = meta || `${safeUnit.rarity || 'Normie'} · ${safeUnit.type || 'Unit'}`;
   const dbUrl = (Array.isArray(wikiRows) ? wikiRows : []).find(r => r?.slug === safeUnit.slug)?.image_url;
   const imageUrl = imageMap[safeUnit.slug] || safeUnit.imageUrl || safeUnit.image_url || dbUrl || null;
 
@@ -124,7 +143,7 @@ export function EditorTitle({ unit, label, live, dirty, wikiRows = [], imageMap 
           <span className="admin-kicker">{label}</span>
           <h2>{safeUnit.name || 'Select Unit'}</h2>
           <span className="admin-sub-meta" style={{ color: glow }}>
-            {safeUnit.rarity || 'Normie'} · {safeUnit.type || 'Unit'}
+            {metaText}
           </span>
         </div>
       </div>
@@ -136,7 +155,7 @@ export function EditorTitle({ unit, label, live, dirty, wikiRows = [], imageMap 
   );
 }
 
-export function UnitPicker({ units = [], total = 0, query = '', setQuery, filter = 'all', setFilter, selectedUnit, selectUnit, valueRows = [], wikiRows = [], mode = 'values', imageMap = {}, recentEdits = [], onSelectRecent }) {
+export function UnitPicker({ units = [], total = 0, query = '', setQuery, filter = 'all', setFilter, selectedUnit, selectUnit, valueRows = [], wikiRows = [], mode = 'values', imageMap = {}, recentEdits = [], onSelectRecent, categories = null, category = 'units', setCategory }) {
   const safeUnits = Array.isArray(units) ? units : [];
   const liveRows = mode === 'values' ? (Array.isArray(valueRows) ? valueRows : []) : (Array.isArray(wikiRows) ? wikiRows : []);
   const [activeIdx, setActiveIdx] = useState(-1);
@@ -180,17 +199,44 @@ export function UnitPicker({ units = [], total = 0, query = '', setQuery, filter
   return (
     <aside className="admin-unit-picker card">
       <div className="admin-section-head">
-        <h2>Units</h2>
+        <h2>{categories ? (categories.find((entry) => entry.id === category)?.label || 'Units') : 'Units'}</h2>
         <span className="admin-count-badge">{total}</span>
       </div>
-      <input
-        className="admin-search"
-        value={query}
-        onChange={(event) => setQuery(event.target.value)}
-        onKeyDown={onSearchKeyDown}
-        placeholder="Search units, rarity, or type… (typos OK — ↑↓ Enter)"
-        aria-label="Search units by name, rarity or type"
-      />
+
+      {/* Category tabs: Artifacts / Gamepasses / Crates / Currencies are NOT
+          units and each gets its own tab (operator rev 7). */}
+      {categories && (
+        <div className="admin-cat-tabs" role="tablist" aria-label="Value editor category">
+          {categories.map((entry) => (
+            <button
+              type="button"
+              key={entry.id}
+              role="tab"
+              aria-selected={category === entry.id}
+              className={category === entry.id ? 'admin-cat-tab active' : 'admin-cat-tab'}
+              onClick={() => setCategory?.(entry.id)}
+            >
+              <span aria-hidden="true">{entry.icon}</span> {entry.label}
+            </button>
+          ))}
+        </div>
+      )}
+
+      <div className="admin-search-wrap">
+        <span className="admin-search-icon" aria-hidden="true">⌕</span>
+        <input
+          className="admin-search"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          onKeyDown={onSearchKeyDown}
+          placeholder={category === 'units' ? 'Search name, rarity or type…' : 'Search name or slug…'}
+          aria-label="Search the editor list"
+        />
+        {query && (
+          <button type="button" className="admin-search-clear" onClick={() => setQuery('')} aria-label="Clear search">✕</button>
+        )}
+        <kbd className="admin-search-kbd">↑↓</kbd>
+      </div>
       {recentEdits.length > 0 && !query && (
         <div className="admin-recent-row">
           <small className="admin-recent-label">Recently edited</small>
@@ -209,22 +255,25 @@ export function UnitPicker({ units = [], total = 0, query = '', setQuery, filter
           </div>
         </div>
       )}
-      <div className="admin-filter-wrap">
-        <Dropdown
-          value={filter}
-          onChange={setFilter}
-          options={RARITY_OPTIONS}
-          ariaLabel="Filter units by rarity or status"
-        />
-      </div>
+      {category === 'units' && (
+        <div className="admin-filter-wrap">
+          <Dropdown
+            value={filter}
+            onChange={setFilter}
+            options={RARITY_OPTIONS}
+            ariaLabel="Filter units by rarity or status"
+          />
+        </div>
+      )}
       <div className="admin-unit-list" ref={listRef} data-lenis-prevent>
         {safeUnits.map((unit, idx) => {
           if (!unit || !unit.slug) return null;
           const isSelected = unit.slug === selectedUnit?.slug;
           const isKbdActive = idx === activeIdx && !isSelected;
           const isLive = liveRows.some((row) => row?.slug === unit.slug);
-          const glow = getRarityGlow(unit.rarity);
+          const glow = unit.isItem ? 'var(--accent)' : getRarityGlow(unit.rarity);
           const imageUrl = unit.imageUrl || unit.image_url || wikiImageMap[unit.slug] || null;
+          const subLabel = unit.isItem ? (unit.group || 'Item') : (unit.rarity || 'Normie');
 
           return (
             <button
@@ -238,15 +287,14 @@ export function UnitPicker({ units = [], total = 0, query = '', setQuery, filter
                 slug={unit.slug}
                 name={unit.name}
                 glowColor={glow}
-                shiny={isShinyRarity(unit.rarity)}
+                shiny={!unit.isItem && isShinyRarity(unit.rarity)}
                 size={34}
                 imageUrl={imageUrl}
               />
               <span className="admin-unit-text">
                 <strong className="unit-name-title">{unit.name || unit.slug}</strong>
-                <small className="unit-rarity-sub" style={{ color: glow }}>{unit.rarity || 'Normie'}</small>
+                <small className="unit-rarity-sub" style={{ color: glow }}>{subLabel}</small>
               </span>
-              {isLive && <b className="unit-live-badge">LIVE</b>}
             </button>
           );
         })}
@@ -299,14 +347,11 @@ export function RangeTextInput({ label, min, max, onCommit, placeholder, allowSp
         placeholder={placeholder || 'e.g. 5 or 1M-2M'}
         aria-invalid={invalid || undefined}
       />
-      <small className="admin-compact-hint">
-        K / M / B / T supported{allowSpecial ? ' · O/C and N/A are valid too' : ''} · e.g. 20M = {formatSiteNumber(20_000_000, { full: true })}
-      </small>
     </label>
   );
 }
 
-export function ValueEditor({ unit, form = {}, tradeValue = 0, selectedRow, updateField, saveValue, resetValue, refresh, saving, message, messageAction, dirty, imageMap = {}, wikiRows = [], commitRangeRef }) {
+export function ValueEditor({ unit, meta = null, form = {}, tradeValue = 0, selectedRow, updateField, saveValue, resetValue, refresh, saving, message, messageAction, dirty, imageMap = {}, wikiRows = [], commitRangeRef }) {
   const safeUnit = unit || { slug: 'ball', name: 'Ball', rarity: 'Normie', type: 'DPS' };
   const valueSpecial = isSpecialBaseValue(form.baseValue);
   const gemsSpecial = isSpecialBaseValue(form.gems);
@@ -363,7 +408,7 @@ export function ValueEditor({ unit, form = {}, tradeValue = 0, selectedRow, upda
 
   return (
     <section className="admin-editor card">
-      <EditorTitle unit={safeUnit} label="Editing Values" live={!!selectedRow} dirty={dirty} imageMap={imageMap} wikiRows={wikiRows} />
+      <EditorTitle unit={safeUnit} label="Editing Values" live={!!selectedRow} dirty={dirty} imageMap={imageMap} wikiRows={wikiRows} meta={meta} />
 
       <div className="admin-preview-value">
         <span>Exact Live Outputs — numbers publish exactly as typed</span>
@@ -384,7 +429,7 @@ export function ValueEditor({ unit, form = {}, tradeValue = 0, selectedRow, upda
 
       <div className="admin-form-grid">
         <label className="admin-field">
-          <span>Value (90-100 or 1M-2M for a range; O/C or N/A also allowed)</span>
+          <span>Value</span>
           <input
             className="admin-text-input"
             type="text"
@@ -400,10 +445,9 @@ export function ValueEditor({ unit, form = {}, tradeValue = 0, selectedRow, upda
             placeholder="e.g. 20M or 1M-2M"
             aria-invalid={rangeInvalid || undefined}
           />
-          <small className="admin-compact-hint">K / M / B / T, O/C and N/A supported · 20M = {formatSiteNumber(20_000_000, { full: true })}</small>
         </label>
         <RangeTextInput
-          label="Gems (type 10-20 for range)"
+          label="Gems"
           min={form.gems}
           max={form.gemsMax}
           onCommit={(nextMin, nextMax) => { updateField('gems', nextMin); updateField('gemsMax', nextMax); }}
@@ -411,29 +455,33 @@ export function ValueEditor({ unit, form = {}, tradeValue = 0, selectedRow, upda
           allowSpecial
         />
         <RangeTextInput
-          label="Coins (type 5-10 for range)"
+          label="Coins"
           min={form.coins}
           max={form.coinsMax}
           onCommit={(nextMin, nextMax) => { updateField('coins', nextMin); updateField('coinsMax', nextMax); }}
           placeholder="e.g. 5-10 or 3"
           allowSpecial
         />
-        <AdminSelect label="Demand" value={form.demand} onChange={(value) => updateField('demand', value)} options={DEMAND_LABELS} />
-        <AdminSelect label="Scarcity" value={form.scarcity} onChange={(value) => updateField('scarcity', value)} options={SCARCITY_LABELS} />
-        <AdminSelect label="Trend" value={form.trend} onChange={(value) => updateField('trend', value)} options={TRENDS} />
-        <label className="admin-field full">
-          <span>Notes &amp; Rationale</span>
-          <textarea
-            className="admin-textarea"
-            value={form.notes || ''}
-            onChange={(event) => updateField('notes', event.target.value)}
-            placeholder="Reasoning, market evidence, trading observations…"
-          />
-        </label>
+        <AdminSelect label="Demand" value={form.demand} onChange={(value) => updateField('demand', value)} options={DEMAND_LABELS} accent={DEMAND_COLORS[form.demand]} />
+        <AdminSelect label="Scarcity" value={form.scarcity} onChange={(value) => updateField('scarcity', value)} options={SCARCITY_LABELS} accent={SCARCITY_COLORS[form.scarcity]} />
+        <AdminSelect label="Trend" value={form.trend} onChange={(value) => updateField('trend', value)} options={TRENDS} accent={TREND_COLORS[form.trend]} />
+        <AdminSelect label="Gets Overpays" value={form.getsOverpays} onChange={(value) => updateField('getsOverpays', value)} options={OVERPAY_OPTIONS} accent={OVERPAY_COLORS[form.getsOverpays]} />
+        <AdminSelect label="Gets Underpays" value={form.getsUnderpays} onChange={(value) => updateField('getsUnderpays', value)} options={UNDERPAY_OPTIONS} accent={UNDERPAY_COLORS[form.getsUnderpays]} />
       </div>
 
       <div className="admin-actions">
-        <button type="button" className="filled" onClick={saveValue} disabled={saving} title="Ctrl+S">
+        {/* The save button's border follows the five live selections, so the
+            button itself shows what kind of unit you are publishing. */}
+        <button
+          type="button"
+          className="filled admin-save-live"
+          onClick={saveValue}
+          disabled={saving}
+          title="Ctrl+S"
+          style={{
+            '--live-border': `linear-gradient(90deg, ${DEMAND_COLORS[form.demand] || '#3b82f6'}, ${SCARCITY_COLORS[form.scarcity] || '#a855f7'}, ${TREND_COLORS[form.trend] || '#e5e7eb'}, ${OVERPAY_COLORS[form.getsOverpays] || '#34d399'}, ${UNDERPAY_COLORS[form.getsUnderpays] || '#f87171'})`,
+          }}
+        >
           {saving ? 'Saving…' : '💾 Save Global Value'}
         </button>
         <button type="button" onClick={resetValue}>🔄 Reset Value</button>
@@ -447,8 +495,32 @@ export function ValueEditor({ unit, form = {}, tradeValue = 0, selectedRow, upda
 
 export function WikiEditor({ unit, form = {}, selectedRow, updateField, imageFile, setImageFile, saveWiki, resetWiki, refresh, saving, message, messageAction, dirty, imageMap = {}, wikiRows = [], canDeleteUnit, onDeleteUnit }) {
   const [dragging, setDragging] = useState(false);
+  const [objectUrl, setObjectUrl] = useState(null);
+  const [previewIdx, setPreviewIdx] = useState(0);
   const safeUnit = unit || { slug: 'ball', name: 'Ball', rarity: 'Normie', type: 'DPS' };
-  const previewSrc = imageFile ? URL.createObjectURL(imageFile) : form.imageUrl;
+  const isShiny = isShinyRarity(safeUnit.rarity) || String(safeUnit.slug || '').startsWith('shiny-');
+  useEffect(() => {
+    if (!imageFile) {
+      setObjectUrl(null);
+      return undefined;
+    }
+    const nextUrl = URL.createObjectURL(imageFile);
+    setObjectUrl(nextUrl);
+    return () => URL.revokeObjectURL(nextUrl);
+  }, [imageFile]);
+  const previewCandidates = collectImageCandidates(
+    objectUrl,
+    form.imageUrl,
+    safeUnit.fallbackImageUrl,
+    safeUnit.imageUrl,
+    getUnitIcon(safeUnit.slug, isShiny),
+    getPublicUnitIcon(safeUnit.slug, isShiny),
+  );
+  const candidatesKey = previewCandidates.join('|');
+  useEffect(() => {
+    setPreviewIdx(0);
+  }, [candidatesKey]);
+  const previewSrc = previewCandidates[previewIdx] || null;
   const safeUpgrades = ensureArray(form.upgradeForms);
 
   async function acceptImage(file) {
@@ -496,7 +568,7 @@ export function WikiEditor({ unit, form = {}, selectedRow, updateField, imageFil
             onPaste={onPaste}
           >
             {previewSrc ? (
-              <img src={previewSrc} alt="Selected unit preview" className="admin-image-preview" />
+              <img key={previewSrc} src={previewSrc} alt="Selected unit preview" className="admin-image-preview" onError={() => setPreviewIdx((i) => i + 1)} />
             ) : (
               <strong>Drop unit artwork image here</strong>
             )}
@@ -524,7 +596,6 @@ export function WikiEditor({ unit, form = {}, selectedRow, updateField, imageFil
           </label>
 
           <label className="admin-field"><span>Active Ability</span><textarea className="admin-textarea" value={form.ability || ''} onChange={(event) => updateField('ability', event.target.value)} /></label>
-          <label className="admin-field"><span>Synergy Traits</span><textarea className="admin-textarea" value={form.synergy || ''} onChange={(event) => updateField('synergy', event.target.value)} /></label>
 
           <label className="admin-field full">
             <span>Obtain Methods (one per line)</span>
@@ -590,7 +661,7 @@ export function WikiEditor({ unit, form = {}, selectedRow, updateField, imageFil
 export function AdminLog({ activeTool: _activeTool, valueLog = [], wikiLog = [], role, valueLogs, wikiLogs, localChangeLog = [], onClearLogs, onRevert }) {
   const [tab, setTab] = useState('all');
   const [search, setSearch] = useState('');
-  const [visible, setVisible] = useState(30);
+  const [visible, setVisible] = useState(120);
   const [serverChanges, setServerChanges] = useState(null);
   const [serverLoading, setServerLoading] = useState(false);
 
@@ -741,8 +812,8 @@ export function AdminLog({ activeTool: _activeTool, valueLog = [], wikiLog = [],
                 );
               })}
             {serverChanges.length > visible && (
-              <button type="button" className="log-show-more" onClick={() => setVisible((v) => v + 30)}>
-                Show 30 more ({serverChanges.length - visible} remaining)
+              <button type="button" className="log-show-more" onClick={() => setVisible((v) => v + 120)}>
+                Show 120 more ({serverChanges.length - visible} remaining)
               </button>
             )}
           </div>
@@ -783,8 +854,8 @@ export function AdminLog({ activeTool: _activeTool, valueLog = [], wikiLog = [],
             );
           })}
           {filtered.length > visible && (
-            <button type="button" className="log-show-more" onClick={() => setVisible((v) => v + 30)}>
-              Show 30 more ({filtered.length - visible} remaining)
+            <button type="button" className="log-show-more" onClick={() => setVisible((v) => v + 120)}>
+              Show 120 more ({filtered.length - visible} remaining)
             </button>
           )}
         </div>
@@ -809,9 +880,12 @@ export function AdminInput({ label, value, onChange, type = 'text' }) {
   );
 }
 
-export function AdminSelect({ label, value, onChange, options = [] }) {
+export function AdminSelect({ label, value, onChange, options = [], accent = null }) {
+  // `accent` tints the field with the colour of the CURRENT selection, so the
+  // demand / scarcity / trend / overpay / underpay selects read as live
+  // controls instead of five identical grey boxes.
   return (
-    <label className="admin-field">
+    <label className="admin-field admin-field-accented" style={accent ? { '--field-accent': accent } : undefined}>
       <span>{label}</span>
       <Dropdown
         value={value}
@@ -819,54 +893,134 @@ export function AdminSelect({ label, value, onChange, options = [] }) {
         options={(options || []).map((option) => (option && typeof option === 'object' ? option : { value: option, label: option }))}
         placeholder="Select…"
         ariaLabel={label}
+        accent={accent || undefined}
       />
     </label>
   );
 }
 
-export function ContentEditor({ kind, item, form = {}, setForm, imageFile, setImageFile, onSave, onReset, saving, dirty }) {
+const CONTENT_META = {
+  crates: { label: 'Editing Crate', meta: 'Crate · in-game loot box', accent: '#59d1ff' },
+  maps: { label: 'Editing Map', meta: 'Map · playable stage', accent: '#4ade80' },
+};
+
+export function AdminImageDrop({
+  file = null,
+  imageUrl = '',
+  onChange,
+  onClear = null,
+  label = 'Drop artwork image here',
+  buttonLabel = '📸 Upload Image',
+  hint = 'Automatic cloud compression & optimization',
+  alt = 'Preview',
+}) {
   const [dragging, setDragging] = useState(false);
-  const mapMode = kind === 'maps';
-  const previewSrc = imageFile ? URL.createObjectURL(imageFile) : form.imageUrl;
-  const accept = async (file) => {
-    if (!file?.type?.startsWith('image/')) return;
-    setImageFile(await compressImage(file)); // in-browser downscale before publish
+  const [objectUrl, setObjectUrl] = useState('');
+
+  useEffect(() => {
+    if (!file) {
+      setObjectUrl('');
+      return undefined;
+    }
+    const url = URL.createObjectURL(file);
+    setObjectUrl(url);
+    return () => {
+      try { URL.revokeObjectURL(url); } catch { /* ignore */ }
+    };
+  }, [file]);
+
+  const previewSrc = objectUrl || imageUrl || '';
+
+  const accept = async (nextFile) => {
+    if (!nextFile?.type?.startsWith('image/')) return;
+    const compressed = await compressImage(nextFile);
+    onChange?.(compressed);
   };
+
+  return (
+    <div
+      className={`admin-upload-zone ${dragging ? 'dragging' : ''}`}
+      onDragOver={(event) => { event.preventDefault(); setDragging(true); }}
+      onDragLeave={() => setDragging(false)}
+      onDrop={(event) => {
+        event.preventDefault();
+        setDragging(false);
+        accept(event.dataTransfer.files?.[0]);
+      }}
+    >
+      {previewSrc ? (
+        <img src={previewSrc} alt={alt} className="admin-image-preview" />
+      ) : (
+        <strong>{label}</strong>
+      )}
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center' }}>
+        <label className="admin-upload-button">
+          {buttonLabel}
+          <input type="file" accept="image/*" onChange={(event) => accept(event.target.files?.[0])} />
+        </label>
+        {(file || imageUrl) && onClear && (
+          <button type="button" className="ghost" onClick={onClear}>Clear image</button>
+        )}
+      </div>
+      {hint && <span className="admin-upload-meta">{hint}</span>}
+    </div>
+  );
+}
+
+export function ContentEditor({ kind, item, form = {}, setForm, imageFile, setImageFile, onSave, onReset, saving, dirty }) {
+  const mapMode = kind === 'maps';
+  const meta = CONTENT_META[kind] || { label: 'Editing Content', meta: 'Content', accent: 'var(--accent)' };
   const chances = form.chancesText !== undefined ? form.chancesText : Object.entries(form.chances || {}).map(([key, value]) => `${key}: ${value}`).join('\n');
 
   return (
     <section className="admin-editor card">
-      <EditorTitle unit={item} label={`Editing ${mapMode ? 'Map' : 'Crate'}`} dirty={dirty} />
-      <div className={`admin-upload-zone ${dragging ? 'dragging' : ''}`} onDragOver={(event) => { event.preventDefault(); setDragging(true); }} onDragLeave={() => setDragging(false)} onDrop={(event) => { event.preventDefault(); setDragging(false); accept(event.dataTransfer.files?.[0]); }}>
-        {previewSrc ? <img src={previewSrc} alt="Content preview" className="admin-image-preview" /> : <strong>Drop artwork image here</strong>}
-        <label className="admin-upload-button">📸 UPLOAD IMAGE<input type="file" accept="image/*" onChange={(event) => accept(event.target.files?.[0])} /></label>
-        <span className="admin-upload-meta">Automatic cloud compression &amp; optimization</span>
-      </div>
+      <EditorTitle unit={item} label={meta.label} meta={meta.meta} accent={meta.accent} dirty={dirty} />
+      <AdminImageDrop
+        file={imageFile}
+        imageUrl={form.imageUrl || ''}
+        onChange={setImageFile}
+        onClear={() => {
+          setImageFile(null);
+          setForm((p) => ({ ...p, imageUrl: '' }));
+        }}
+        label="Drop artwork image here"
+        buttonLabel="📸 UPLOAD IMAGE"
+        alt="Content preview"
+      />
       <div className="admin-form-grid">
         <AdminInput label="Display Name" value={form.name || ''} onChange={(value) => setForm((p) => ({ ...p, name: value }))} />
         {mapMode ? (
           <>
             <AdminInput label="Difficulty Tier" value={form.difficulty || ''} onChange={(value) => setForm((p) => ({ ...p, difficulty: value }))} />
-            <AdminInput label="Unlock Requirement" value={form.unlockRequirement || ''} onChange={(value) => setForm((p) => ({ ...p, unlockRequirement: value }))} />
+            <label className="admin-field full">
+              <span>Description</span>
+              <textarea
+                className="admin-textarea"
+                value={form.description || ''}
+                onChange={(event) => setForm((p) => ({ ...p, description: event.target.value }))}
+                placeholder="What the stage looks like / what it drops…"
+              />
+            </label>
           </>
         ) : (
           <>
-            <AdminInput label="Obtain Source" value={form.obtain || ''} onChange={(value) => setForm((p) => ({ ...p, obtain: value }))} />
+            <AdminInput label="Where it comes from" value={form.obtain || ''} onChange={(value) => setForm((p) => ({ ...p, obtain: value }))} />
             <label className="admin-field full">
-              <span>Units (one per line, e.g. Ball: 25%)</span>
-              <textarea className="admin-textarea" value={chances} onChange={(event) => setForm((p) => ({ ...p, chancesText: event.target.value, chances: linesToObject(event.target.value) }))} />
+              <span>Contents / drop chances (one per line, e.g. Ball: 25%)</span>
+              <textarea className="admin-textarea" value={chances} onChange={(event) => setForm((p) => ({ ...p, chancesText: event.target.value, chances: linesToObject(event.target.value) }))} placeholder={'Frost Golem: 25%\nIce Ball: 75%'} />
+            </label>
+            <label className="admin-field full">
+              <span>Pity (one per line, e.g. Mythical: 250)</span>
+              <textarea
+                className="admin-textarea"
+                rows={2}
+                value={form.pity || ''}
+                onChange={(event) => setForm((p) => ({ ...p, pity: event.target.value }))}
+                placeholder={'Mythical: 250\nTranscendent: 500'}
+              />
             </label>
           </>
         )}
-        <label className="admin-field full">
-          <span>{mapMode ? 'Description' : 'Pity'}</span>
-          <textarea
-            className="admin-textarea"
-            value={form.description || ''}
-            onChange={(event) => setForm((p) => ({ ...p, description: event.target.value }))}
-            placeholder={mapMode ? 'Short description…' : 'Pity:\n- Mythical: [Number Here]\n- Transcendent: [Number Here]'}
-          />
-        </label>
       </div>
       <div className="admin-actions">
         <button type="button" className="filled" onClick={onSave} disabled={saving} title="Ctrl+S">{saving ? 'Saving…' : `💾 Save ${mapMode ? 'Map' : 'Crate'}`}</button>

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { APEX_KV_URL, fetchChangeLog, fetchArchivedChanges, getAdminHeaders } from '../../utils/apexClient';
 import { EXPECTED_WORKER_VERSION } from '../../config/workerVersion';
 import { isWorkerAtLeast } from '../../utils/workerCompatibility';
-import { TEAM_MEMBERS } from '../../utils/teamMembers';
+import { getTeamMember } from '../../utils/teamMembers';
 import { displayAuditValue, historyChanges, matchHistoryRecord } from '../../utils/auditLog';
 import Dropdown from '../Dropdown';
 import './ActivityLog.css';
@@ -10,9 +10,10 @@ import './ActivityLog.css';
 const SECTION_LABELS = { value: 'Values', wiki: 'Wiki', map: 'Maps', crate: 'Crates', materials: 'Materials', announcement: 'Announcements', announcements: 'Announcements', maintenance: 'Maintenance', bundle: 'Database' };
 const HISTORY_SECTIONS = new Set(['value', 'wiki', 'map', 'crate', 'materials']);
 
-function editorName(by) {
+function editorName(by, byName = null) {
+  if (byName && String(byName).trim()) return String(byName).trim();
   if (!by) return 'Editor not recorded';
-  return TEAM_MEMBERS[String(by).trim().toLowerCase()]?.name || String(by);
+  return getTeamMember(by).name || String(by);
 }
 
 function formatTime(value) {
@@ -122,11 +123,18 @@ export default function BlameLog({ onRevert }) {
     });
   }, [entries, archive]);
   const editors = useMemo(() => [...new Set(allEntries.map((e) => e.by).filter(Boolean))], [allEntries]);
+  const editorNames = useMemo(() => {
+    const map = new Map();
+    for (const e of allEntries) {
+      if (e.by && e.byName && !map.has(e.by)) map.set(e.by, e.byName);
+    }
+    return map;
+  }, [allEntries]);
   const sections = useMemo(() => [...new Set(allEntries.map((e) => e.section).filter(Boolean))], [allEntries]);
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return allEntries.filter((e) => (editor === 'all' || e.by === editor) && (section === 'all' || e.section === section) &&
-      (!q || `${e.slug || ''} ${e.detail || ''} ${e.kind || ''} ${editorName(e.by)}`.toLowerCase().includes(q)));
+      (!q || `${e.slug || ''} ${e.detail || ''} ${e.kind || ''} ${editorName(e.by, e.byName)}`.toLowerCase().includes(q)));
   }, [allEntries, editor, section, query]);
 
   return (
@@ -139,7 +147,7 @@ export default function BlameLog({ onRevert }) {
       <div className="activity-toolbar">
         <input className="admin-search activity-search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search changes…" aria-label="Search shared activity" />
         <Dropdown compact value={section} onChange={setSection} ariaLabel="Filter activity by section" options={[{ value: 'all', label: 'All sections' }, ...sections.map((sec) => ({ value: sec, label: SECTION_LABELS[sec] || sec }))]} />
-        <Dropdown compact value={editor} onChange={setEditor} ariaLabel="Filter activity by editor" options={[{ value: 'all', label: 'All editors' }, ...editors.map((by) => ({ value: by, label: editorName(by) }))]} />
+        <Dropdown compact value={editor} onChange={setEditor} ariaLabel="Filter activity by editor" options={[{ value: 'all', label: 'All editors' }, ...editors.map((by) => ({ value: by, label: editorName(by, editorNames.get(by)) }))]} />
       </div>
       <div className="activity-summary"><span>{status === 'ready' ? `${filtered.length} shown · ${allEntries.length} loaded` : status === 'loading' ? 'Loading records…' : 'Records unavailable'}</span><span>Newest recorded first</span></div>
       {error && <p className="activity-alert" role="alert">{error} Check the admin login and worker connection, then refresh.</p>}
@@ -156,7 +164,7 @@ export default function BlameLog({ onRevert }) {
                 <div className="activity-row-main">
                   <span className="activity-marker" aria-hidden="true" />
                   <div className="activity-row-copy"><strong>{title}</strong><span>{entry.slug || 'No unit recorded'} · {SECTION_LABELS[entry.section] || entry.section || 'Section not recorded'}</span></div>
-                  <div className="activity-row-meta"><strong>{editorName(entry.by)}</strong><time dateTime={entry.at || undefined}>{formatTime(entry.at)}</time></div>
+                  <div className="activity-row-meta"><strong>{editorName(entry.by, entry.byName)}</strong><time dateTime={entry.at || undefined}>{formatTime(entry.at)}</time></div>
                   {expandable && <button type="button" className="activity-details-button" aria-expanded={open} onClick={() => setOpenKey(open ? null : key)}>{open ? 'Close' : 'Details'}</button>}
                 </div>
                 {open && <EventDetail entry={entry} onRevert={onRevert} />}

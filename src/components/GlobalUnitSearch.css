@@ -15,7 +15,7 @@
   max-height: 70vh;
   background: var(--bg-card);
   border: 1px solid var(--border-strong);
-  border-radius: 16px;
+  border-radius: var(--radius, 16px);
   box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
   overflow: hidden;
   display: flex;
@@ -57,7 +57,7 @@
   font-size: 0.9rem;
   cursor: pointer;
   padding: 4px 8px;
-  border-radius: 6px;
+  border-radius: var(--radius-xs, 6px);
 }
 
 .gus-clear:hover {
@@ -94,7 +94,7 @@
   width: 100%;
   padding: 10px 12px;
   border: none;
-  border-radius: 10px;
+  border-radius: var(--radius-sm, 10px);
   background: transparent;
   color: var(--text);
   font-family: inherit;
@@ -155,4 +155,9 @@
   font-size: 0.65rem;
   color: var(--text-faint);
   font-weight: 700;
+}
+.gus-item-icon {
+  width: 36px; height: 36px; display: grid; place-items: center; flex: 0 0 auto;
+  border-radius: var(--radius-sm, 10px); font-size: 15px; background: rgba(255,255,255,.06);
+  border: 1px solid rgba(255,255,255,.12);
 }

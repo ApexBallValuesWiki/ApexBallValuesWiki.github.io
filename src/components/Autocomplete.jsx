@@ -67,7 +67,7 @@ export default function Autocomplete({ id, ariaLabel, value, onChange, onSelect,
                 {(group.options || []).map((option) => {
                   const index = flat.indexOf(option);
                   return <button type="button" role="option" aria-selected={index === highlight} id={`${listId}-option-${index}`} key={String(option.value)} className={`dd-option${index === highlight ? ' highlight' : ''}`} onMouseDown={(e) => e.preventDefault()} onClick={() => choose(option)} onMouseEnter={() => setHighlight(index)}>
-                    {renderOption ? renderOption(option) : <>{option.icon && <img className="dd-option-icon" src={option.icon} alt="" loading="lazy" />}<span className="dd-option-label">{option.label}</span>{option.meta && <small className="dd-option-meta">{option.meta}</small>}</>}
+                    {renderOption ? renderOption(option) : <>{option.icon && <img className="dd-option-icon" src={option.icon} alt="" loading="lazy" onError={(e) => { e.currentTarget.style.display = 'none'; }} />}<span className="dd-option-label">{option.label}</span>{option.meta && <small className="dd-option-meta">{option.meta}</small>}</>}
                   </button>;
                 })}
               </div>

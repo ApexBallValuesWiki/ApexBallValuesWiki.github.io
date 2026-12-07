@@ -22,24 +22,7 @@ export function ensureObject(val) {
   return {};
 }
 
-export const VALUE_ROLES = ['owner', 'admin_plus', 'admin', 'lead_value_editor', 'value_editor', 'editor'];
-export const WIKI_ROLES = ['owner', 'admin_plus', 'admin', 'lead_wiki_editor', 'wiki_editor', 'editor'];
-export const FANART_ROLES = ['owner', 'admin_plus', 'admin', 'fanart_editor', 'editor'];
-
-export function canEditValue(role) {
-  if (!role) return false;
-  return VALUE_ROLES.includes(role.toLowerCase());
-}
-
-export function canEditWiki(role) {
-  if (!role) return false;
-  return WIKI_ROLES.includes(role.toLowerCase());
-}
-
-export function canEditFanart(role) {
-  if (!role) return false;
-  return FANART_ROLES.includes(role.toLowerCase());
-}
+export { VALUE_ROLES, WIKI_ROLES, FANART_ROLES, canEditValue, canEditWiki, canEditFanart } from './roles';
 
 export function errorMessage(error, fallback = 'Something went wrong. Please try again.') {
   if (!error) return fallback;
@@ -61,6 +44,8 @@ export function getFallbackValueData(slug) {
     scarcity: 'Standard',
     trend: 'stable',
     notes: '',
+    getsOverpays: '',
+    getsUnderpays: '',
   };
 }
 
@@ -77,6 +62,8 @@ export function valueRowToForm(row, slug) {
     scarcity: row?.scarcity ?? fallback.scarcity ?? 'Standard',
     trend: row?.trend ?? fallback.trend ?? 'stable',
     notes: row?.notes ?? fallback.notes ?? '',
+    getsOverpays: row?.getsOverpays ?? row?.gets_overpays ?? fallback.getsOverpays ?? '',
+    getsUnderpays: row?.getsUnderpays ?? row?.gets_underpays ?? fallback.getsUnderpays ?? '',
   };
 }
 
@@ -105,6 +92,8 @@ export function normalizeValueForm(data) {
     scarcity: data?.scarcity || 'Standard',
     trend: data?.trend || 'stable',
     notes: data?.notes || '',
+    getsOverpays: data?.getsOverpays || '',
+    getsUnderpays: data?.getsUnderpays || '',
   };
 }
 

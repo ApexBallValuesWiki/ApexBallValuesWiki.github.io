@@ -41,6 +41,80 @@ describe('worker privacy and authorization', () => {
     expect((await call('/roles')).status).toBe(401);
     expect((await call('/bug-reports', { headers: { 'x-admin-email': TEAM_EMAIL, 'x-admin-passcode': 'wrong' } })).status).toBe(401);
     expect((await call('/bug-reports', { headers: auth })).status).toBe(200);
+    const rolesResponse = await call('/roles', { headers: auth });
+    expect(rolesResponse.status).toBe(200);
+    const roles = await rolesResponse.json();
+    expect(roles).toMatchObject({ [TEAM_EMAIL]: 'owner', 'isaacconnan@gmail.com': 'admin', 'destroyha3@gmail.com': 'editor' });
+    expect(roles).not.toHaveProperty('hellfiregamingytt@gmail.com');
+  });
+
+  it('limits browser CORS preflights to the explicit Apex, Test Realm, and local origins', async () => {
+    const allowedOrigins = [
+      'https://apexballvalueswiki.github.io',
+      'https://zenithvalues.github.io',
+      'http://localhost:5173',
+      'http://127.0.0.1:4173',
+    ];
+    for (const origin of allowedOrigins) {
+      const response = await call('/roles', { method: 'OPTIONS', headers: { Origin: origin } });
+      expect(response.status).toBe(204);
+      expect(response.headers.get('Access-Control-Allow-Origin')).toBe(origin);
+    }
+
+    for (const origin of ['https://unrelated.github.io', 'http://localhost:3000']) {
+      const response = await call('/roles', { method: 'OPTIONS', headers: { Origin: origin } });
+      expect(response.status).toBe(403);
+    }
+  });
+
+  it('restricts Shiny O/C rank writes to the Apex owner identity and owner role', async () => {
+    const adminEmail = 'bananatempest25@gmail.com';
+    const editorEmail = 'bigbig4780@gmail.com';
+    const stagingOnlyEmail = 'hellfiregamingytt@gmail.com';
+    database.set('adminPasswords', JSON.stringify({
+      [TEAM_EMAIL]: TEST_PASSWORD,
+      [adminEmail]: 'admin-test-passcode',
+      [editorEmail]: 'editor-test-passcode',
+      [stagingOnlyEmail]: 'staging-test-passcode',
+    }));
+
+    const ownerAccounts = await call('/admin/accounts', { headers: auth });
+    expect(ownerAccounts.status).toBe(200);
+    expect((await ownerAccounts.json()).canEditRanks).toBe(true);
+
+    const adminAccounts = await call('/admin/accounts', {
+      headers: { 'x-admin-email': adminEmail, 'x-admin-passcode': 'admin-test-passcode' },
+    });
+    expect(adminAccounts.status).toBe(200);
+    expect((await adminAccounts.json()).canEditRanks).toBe(false);
+
+    const payload = JSON.stringify({ ranks: [['Unit A', 'Unit B'], 'Unit C'] });
+    const ownerResponse = await call('/admin/oc-ranks', {
+      method: 'POST', headers: auth, body: payload,
+    });
+    expect(ownerResponse.status).toBe(200);
+    expect(JSON.parse(database.get('ocRanks'))).toEqual([['Unit A', 'Unit B'], 'Unit C']);
+
+    const adminResponse = await call('/admin/oc-ranks', {
+      method: 'POST',
+      headers: { 'x-admin-email': adminEmail, 'x-admin-passcode': 'admin-test-passcode' },
+      body: payload,
+    });
+    expect(adminResponse.status).toBe(403);
+
+    const editorResponse = await call('/admin/oc-ranks', {
+      method: 'POST',
+      headers: { 'x-admin-email': editorEmail, 'x-admin-passcode': 'editor-test-passcode' },
+      body: payload,
+    });
+    expect(editorResponse.status).toBe(403);
+
+    const stagingOnlyResponse = await call('/admin/oc-ranks', {
+      method: 'POST',
+      headers: { 'x-admin-email': stagingOnlyEmail, 'x-admin-passcode': 'staging-test-passcode' },
+      body: payload,
+    });
+    expect(stagingOnlyResponse.status).toBe(403);
   });
 
   it('rejects old free-text reports and stores only allow-listed selections', async () => {
@@ -153,64 +227,6 @@ describe('worker privacy and authorization', () => {
     expect(legacyLogin.status).toBe(403);
     expect((await legacyLogin.json()).code).toBe('legacy_default');
     expect((await call('/change-password', { method: 'POST', body: JSON.stringify({ email: TEAM_EMAIL, currentPassword: 'apex2026', newPassword: 'a-new-strong-password' }) })).status).toBe(403);
-  });
-});
-
-describe('live exist counts', () => {
-  const secret = 'exist-publisher-test-secret-2026';
-
-  function publish(body, extraHeaders = {}) {
-    return call('/exist-counts/publish', {
-      method: 'POST',
-      headers: {
-        'X-Exist-Key': secret,
-        'X-Exist-Timestamp': String(Date.now()),
-        ...extraHeaders,
-      },
-      body: JSON.stringify(body),
-    });
-  }
-
-  it('requires a timestamped publisher key and serves counts through the public endpoint and /status', async () => {
-    env.EXIST_PUBLISH_SECRET = secret;
-    const denied = await call('/exist-counts/publish', {
-      method: 'POST', body: JSON.stringify({ counts: { 'Golden Monkey King': 123 } }),
-    });
-    expect(denied.status).toBe(401);
-
-    const written = await publish({ source: 'test-publisher', counts: { 'Golden Monkey King': 123, Normie: 45 } });
-    expect(written.status).toBe(200);
-    expect(await written.json()).toMatchObject({ ok: true, v: 1, units: 2, unchanged: false });
-    expect(JSON.parse(database.get('existCounts')).counts).toEqual({ goldenmonkeyking: 123, normie: 45 });
-
-    const response = await call('/exist-counts');
-    expect(response.status).toBe(200);
-    expect(response.headers.get('ETag')).toBe('W/"e1"');
-    expect(await response.json()).toMatchObject({ v: 1, source: 'test-publisher', counts: { goldenmonkeyking: 123, normie: 45 } });
-    const notModified = await call('/exist-counts', { headers: { 'If-None-Match': 'W/"e1"' } });
-    expect(notModified.status).toBe(304);
-
-    const status = await (await call('/status')).json();
-    expect(status).toMatchObject({ existV: 1, existUnits: 2, existSource: 'test-publisher' });
-  });
-
-  it('rejects malformed counts, stale timestamps, and implausible drops', async () => {
-    env.EXIST_PUBLISH_SECRET = secret;
-    const stale = await call('/exist-counts/publish', {
-      method: 'POST',
-      headers: { 'X-Exist-Key': secret, 'X-Exist-Timestamp': String(Date.now() - 10 * 60 * 1000) },
-      body: JSON.stringify({ counts: { Normie: 1000 } }),
-    });
-    expect(stale.status).toBe(401);
-
-    const malformed = await publish({ counts: { '../bad': 9 } });
-    expect(malformed.status).toBe(422);
-
-    const first = await publish({ counts: { Normie: 1000 } });
-    expect(first.status).toBe(200);
-    const suspiciousDrop = await publish({ counts: { Normie: 499 } });
-    expect(suspiciousDrop.status).toBe(422);
-    expect(JSON.parse(database.get('existCounts')).counts.normie).toBe(1000);
   });
 });
 

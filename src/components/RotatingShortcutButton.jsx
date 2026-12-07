@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useData } from '../context/DataContext';
@@ -41,11 +41,13 @@ export default function RotatingShortcutButton({ section = 'wiki' }) {
 
   const [selectedChip, setSelectedChip] = useState('all');
   const [unitRoll, setUnitRoll] = useState(() => Math.random());
+  const [rollCycle, setRollCycle] = useState(0);
   const [isHovered, setIsHovered] = useState(false);
+  const [isInView, setIsInView] = useState(true);
   const [showInfo, setShowInfo] = useState(false);
 
-  const progressFillRef = useRef(null);
-  const pausedRef = useRef(false);
+  const hubRef = useRef(null);
+  const paused = isHovered || showInfo || !isInView;
 
   const contentUnits = useMemo(
     () => dedupeUnits(unitValues),
@@ -81,46 +83,25 @@ export default function RotatingShortcutButton({ section = 'wiki' }) {
   }, [candidatePool, contentUnits, unitRoll, wikiImageBySlug]);
 
   useEffect(() => {
-    pausedRef.current = isHovered || showInfo;
-  }, [isHovered, showInfo]);
-
-  useEffect(() => {
-    let animationFrame = 0;
-    let elapsed = 0;
-    let previousTime = performance.now();
-
-    function renderProgress(value) {
-      if (progressFillRef.current) {
-        progressFillRef.current.style.transform = `scaleX(${Math.min(Math.max(value, 0), 1)})`;
-      }
-    }
-
-    function tick(now) {
-      const delta = Math.min(Math.max(now - previousTime, 0), 100);
-      previousTime = now;
-
-      if (!pausedRef.current && !document.hidden) {
-        elapsed += delta;
-        if (elapsed >= CYCLE_INTERVAL) {
-          elapsed %= CYCLE_INTERVAL;
-          setUnitRoll(Math.random());
-        }
-        renderProgress(elapsed / CYCLE_INTERVAL);
-      }
-
-      animationFrame = requestAnimationFrame(tick);
-    }
-
-    animationFrame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(animationFrame);
+    const node = hubRef.current;
+    if (!node || !('IntersectionObserver' in window)) return undefined;
+    const io = new IntersectionObserver(([entry]) => setIsInView(Boolean(entry?.isIntersecting)), { threshold: 0.05 });
+    io.observe(node);
+    return () => io.disconnect();
   }, []);
 
-  function handleReroll() {
+  const handleReroll = useCallback(() => {
     setUnitRoll(Math.random());
-    if (progressFillRef.current) {
-      progressFillRef.current.style.transform = 'scaleX(0)';
-    }
-  }
+    setRollCycle((c) => c + 1);
+  }, []);
+
+  useEffect(() => {
+    if (paused) return undefined;
+    const timer = window.setInterval(() => {
+      if (!document.hidden) handleReroll();
+    }, CYCLE_INTERVAL);
+    return () => window.clearInterval(timer);
+  }, [paused, handleReroll]);
 
   const featuredImageUrl = featuredUnit
     ? wikiImageBySlug[featuredUnit.slug] || featuredUnit.imageUrl || null
@@ -133,6 +114,7 @@ export default function RotatingShortcutButton({ section = 'wiki' }) {
 
   return (
     <div
+      ref={hubRef}
       className="holo-explorer-hub"
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
@@ -151,7 +133,11 @@ export default function RotatingShortcutButton({ section = 'wiki' }) {
         <div className="heh-timer-wrap">
           <span>{isHovered ? 'PAUSED' : 'AUTO-SHUFFLE'}</span>
           <div className="heh-progress-track">
-            <div ref={progressFillRef} className="heh-progress-fill" style={{ background: glowColor }} />
+            <div
+              key={rollCycle}
+              className={`heh-progress-fill${paused ? ' is-paused' : ''}`}
+              style={{ background: glowColor }}
+            />
           </div>
           <button
             type="button"
@@ -244,7 +230,7 @@ export default function RotatingShortcutButton({ section = 'wiki' }) {
         {scope === 'wiki' ? (
           <>
             <Link to="/wiki/units/search" className="heh-portal-link">🔍 Search All Units</Link>
-            <Link to="/wiki/compare" className="heh-portal-link">⚖️ Unit Compare</Link>
+            <Link to="/wiki/compare" className="heh-portal-link">⚖️ Unit Comparison</Link>
             <Link to="/wiki/units/Omegas" className="heh-portal-link">👑 Omega Index</Link>
           </>
         ) : (

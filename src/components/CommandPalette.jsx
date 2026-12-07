@@ -10,12 +10,14 @@ import './CommandPalette.css';
 export const OPEN_PALETTE_EVENT = 'apex:open-palette';
 
 const PAGE_COMMANDS = [
+  { group: 'Values', label: 'Values Hub', hint: 'Overview & rarity tiers', to: '/values', icon: '📈' },
   { group: 'Values', label: 'What can I afford?', hint: 'Reverse budget research', to: '/values/afford', icon: '💎' },
   { group: 'Values', label: 'Trade Calculator', hint: 'Compare a trade', to: '/values/calculator', icon: '🧮' },
   { group: 'Values', label: 'Search Unit Values', hint: 'All value entries', to: '/values/units/search', icon: '🔎' },
-  { group: 'Values', label: 'Market Analytics', hint: 'Demand & trends', to: '/values/analytics', icon: '📈' },
+  { group: 'WIKI', label: 'WIKI Hub', hint: 'Overview & rarity tiers', to: '/wiki', icon: '📖' },
   { group: 'WIKI', label: 'Browse Units', hint: 'Stats, upgrades, DPS', to: '/wiki/units/search', icon: '📚' },
-  { group: 'WIKI', label: 'Maps', hint: 'All maps', to: '/wiki/maps', icon: '🗺️' },
+  { group: 'WIKI', label: 'Unit Comparison', hint: 'Side-by-side combat stats', to: '/wiki/compare', icon: '⚖️' },
+  { group: 'WIKI', label: 'Artifacts', hint: 'Keys & rare items', to: '/wiki/artifacts', icon: '🗝️' },
   { group: 'WIKI', label: 'Crates', hint: 'Crate odds', to: '/wiki/crates', icon: '📦' },
   { group: 'Other', label: 'Home', hint: 'Landing page', to: '/', icon: '🏠' },
   { group: 'Other', label: 'Theme Studio', hint: 'Customise the look', to: '/theme-editor', icon: '🎨' },

@@ -21,7 +21,7 @@ export function createHeroAtmosphere(host) {
   }
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
-  const material = new THREE.PointsMaterial({ size: 0.026, color: 0xffffff, transparent: true, opacity: 0.55, depthWrite: false, sizeAttenuation: true });
+  const material = new THREE.PointsMaterial({ size: 0.024, color: 0xffffff, transparent: true, opacity: 0.34, depthWrite: false, sizeAttenuation: true });
   const stars = new THREE.Points(geometry, material);
   scene.add(stars);
 

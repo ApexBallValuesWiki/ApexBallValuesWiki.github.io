@@ -1,6 +1,6 @@
 import React from 'react';
-import { AdminMessage } from './AdminParts';
-import { compressImage } from '../../utils/adminSafety';
+import { AdminImageDrop, AdminMessage } from './AdminParts';
+import Dropdown from '../Dropdown';
 
 export default function AdminMaterialsSection({
   materialList = [],
@@ -24,13 +24,30 @@ export default function AdminMaterialsSection({
           <h2>Materials</h2>
           <span className="admin-count-badge">{materialList.length}</span>
         </div>
-        <input
-          className="admin-search"
-          value={materialQuery}
-          onChange={(e) => setMaterialQuery(e.target.value)}
-          placeholder="Search materials…"
-          aria-label="Search materials"
-        />
+        <div className="admin-field full">
+          <span>Pick a material</span>
+          <Dropdown
+            value={selectedMaterial?.slug || ''}
+            onChange={setMaterialSlug}
+            searchable
+            ariaLabel="Choose a material to edit"
+            placeholder="Select a material…"
+            options={materialList.map((m) => ({ value: m.slug, label: `${m.name}${m.documented ? '' : ' · stub'}` }))}
+          />
+        </div>
+        <div className="admin-search-wrap">
+          <span className="admin-search-icon" aria-hidden="true">⌕</span>
+          <input
+            className="admin-search"
+            value={materialQuery}
+            onChange={(e) => setMaterialQuery(e.target.value)}
+            placeholder="Filter materials…"
+            aria-label="Search materials"
+          />
+          {materialQuery && (
+            <button type="button" className="admin-search-clear" onClick={() => setMaterialQuery('')} aria-label="Clear search">✕</button>
+          )}
+        </div>
         <div className="admin-unit-list" data-lenis-prevent>
           {materialList.map((m) => (
             <button
@@ -51,30 +68,18 @@ export default function AdminMaterialsSection({
         <p className="admin-kicker">Material</p>
         <h2>🧪 {selectedMaterial?.name || 'Material'}</h2>
         <AdminMessage message={message} action={messageAction} />
-        <div className="admin-upload-zone">
-          {materialImageFile || materialForm.imageUrl ? (
-            <img
-              className="admin-image-preview"
-              src={materialImageFile ? URL.createObjectURL(materialImageFile) : materialForm.imageUrl}
-              alt="Material preview"
-            />
-          ) : (
-            <strong>Material image (optional)</strong>
-          )}
-          <label className="admin-upload-button">
-            📸 Upload Image
-            <input
-              type="file"
-              accept="image/*"
-              onChange={async (e) => {
-                const f = e.target.files?.[0];
-                if (f?.type?.startsWith('image/')) {
-                  setMaterialImageFile(await compressImage(f));
-                }
-              }}
-            />
-          </label>
-        </div>
+        <AdminImageDrop
+          file={materialImageFile}
+          imageUrl={materialForm.imageUrl || ''}
+          onChange={setMaterialImageFile}
+          onClear={() => {
+            setMaterialImageFile(null);
+            setMaterialForm((p) => ({ ...p, imageUrl: '' }));
+          }}
+          label="Material image (optional)"
+          buttonLabel="📸 Upload Image"
+          alt="Material preview"
+        />
         <div className="admin-form-grid">
           <label className="admin-field">
             <span>Name</span>
@@ -111,16 +116,16 @@ export default function AdminMaterialsSection({
               onChange={(e) => setMaterialForm((p) => ({ ...p, obtainText: e.target.value }))}
             />
           </label>
-          <div className="admin-field full">
-            <button
-              type="button"
-              className="filled"
-              onClick={saveMaterial}
-              disabled={saving}
-            >
-              {saving ? 'Saving…' : '💾 Save Material'}
-            </button>
-          </div>
+        </div>
+        <div className="admin-actions">
+          <button
+            type="button"
+            className="filled"
+            onClick={saveMaterial}
+            disabled={saving}
+          >
+            {saving ? 'Saving…' : '💾 Save Material'}
+          </button>
         </div>
       </section>
     </section>

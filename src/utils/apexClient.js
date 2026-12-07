@@ -12,8 +12,10 @@ import {
   getAdminCredentials,
   getAdminSessionToken,
   saveAdminSessionToken,
+  saveAdminRole,
   clearAdminCredentials,
 } from './adminSession';
+import { registerRuntimeTeamMember } from './teamMembers';
 
 /** Admin auth headers. A short-lived session token is preferred; a scoped,
  *  expiring passcode is only used when the worker has no session support. */
@@ -42,27 +44,42 @@ export async function requestAdminSession(email, passcode) {
   try {
     const data = await response.json();
     if (!data?.token) return false;
-    saveAdminSessionToken(data.token, data.expiresAt, data.email || email);
+    saveAdminSessionToken(data.token, data.expiresAt, data.email || email, data.role || null);
+    if (data.role || data.name) {
+      registerRuntimeTeamMember(data.email || email, { name: data.name, roleKey: data.role });
+    }
     return true;
   } catch { return false; }
+}
+
+/** Resolve the authenticated member's live roster role from `/roles`. */
+export async function fetchAdminRoles() {
+  const response = await fetch(`${APEX_KV_URL}/roles`, {
+    headers: getAdminHeaders(),
+    cache: 'no-store',
+  }).catch(() => null);
+  if (!response) return { ok: false, status: 0, roles: null };
+  if (!response.ok) return { ok: false, status: response.status, roles: null };
+  try {
+    const data = await response.json();
+    if (!data || typeof data !== 'object' || Array.isArray(data)) {
+      return { ok: false, status: response.status, roles: null };
+    }
+    const roles = Object.fromEntries(
+      Object.entries(data).map(([k, v]) => [String(k).trim().toLowerCase(), String(v || '').trim().toLowerCase()]),
+    );
+    const { email } = getAdminCredentials();
+    if (email && roles[email]) saveAdminRole(roles[email]);
+    return { ok: true, status: response.status, roles };
+  } catch {
+    return { ok: false, status: response.status, roles: null };
+  }
 }
 
 export function clearAdminAuth() { clearAdminCredentials(); }
 
 /** Tiny (~80 byte) version probe. Lets the app skip a 7.5 MB download on
  *  every sync tick while still landing editor changes within ~60 seconds. */
-/** Small automatic exist-count snapshot. The site only calls this when the
- *  consolidated /status poll reports a new existV; a 404 from an old worker
- *  simply means "no data", never a made-up number. */
-export async function fetchExistCounts() {
-  const response = await fetch(`${APEX_KV_URL}/exist-counts`, { cache: 'no-store' }).catch(() => null);
-  if (!response || !response.ok) return null;
-  try {
-    const data = await response.json();
-    return data && typeof data === 'object' && data.counts && typeof data.counts === 'object' ? data : null;
-  } catch { return null; }
-}
-
 export async function fetchBundleMeta() {
   const response = await fetch(`${APEX_KV_URL}/overrides/version`, { cache: 'no-store' }).catch(() => null);
   if (!response || !response.ok) return null;
@@ -79,23 +96,47 @@ export async function fetchBundleMeta() {
  * 304 so callers keep their current data instead of falling back to a stale
  * baked snapshot.
  */
-export async function fetchKvBundle({ cacheBust = false } = {}) {
+export async function fetchKvBundle({ cacheBust = false, attempts = 2, timeoutMs = 25000 } = {}) {
   const url = cacheBust ? `${APEX_KV_URL}/overrides?_=${Date.now()}` : `${APEX_KV_URL}/overrides`;
   // Editors MUST send their credentials on the read too. Without them the
   // worker treats the request as public and serves the shared edge cache, so
   // pressing "Refresh" can replace a just-created unit with an older bundle.
   const isAdmin = typeof window !== 'undefined' && window.location?.pathname?.startsWith('/admin');
-  const response = await fetch(url, {
-    ...(isAdmin ? { headers: getAdminHeaders(), cache: 'no-store' } : {}),
-  }).catch(() => null);
-  if (!response) return null;
-  if (response.status === 304) return { __unchanged: true };
-  if (!response.ok) return null;
-  try {
-    return await response.json();
-  } catch {
-    return null;
+
+  // The bundle is ~7.5 MB. A single short attempt used to give up on slow
+  // connections and silently swap the site onto the BAKED snapshot, which is
+  // what made the live site show older values than the database. Two attempts
+  // with a 25s ceiling (and no retry when the browser is offline) fix that.
+  //
+  // rev 8 (operator found clearing cookies "fixed" stale values): the request
+  // is now ALWAYS `cache: 'no-store'`. The browser was allowed to answer from
+  // its own HTTP cache, so a visitor could be handed a 30-second-old (or older,
+  // after a bfcache restore) copy of the bundle and never learn that the
+  // database had moved on. The worker's own edge cache still serves it fast;
+  // the browser simply may not keep a private copy.
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return null;
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+    try {
+      const response = await fetch(url, {
+        cache: 'no-store',
+        ...(isAdmin ? { headers: getAdminHeaders() } : {}),
+        ...(controller ? { signal: controller.signal } : {}),
+      });
+      if (response.status === 304) return { __unchanged: true };
+      if (!response.ok) {
+        // 4xx/5xx will not improve on retry.
+        return null;
+      }
+      return await response.json();
+    } catch {
+      // Network error / timeout: retry once.
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
   }
+  return null;
 }
 
 /** Fetch the ACTIVE global announcements (a list; may be empty). */
@@ -144,6 +185,24 @@ export async function fetchWorkerVersion() {
   }
 }
 
+/** Version + capabilities of the DEPLOYED worker. `capabilities` is empty on
+ *  worker builds older than 2026-11-03.1, which is exactly the signal an editor
+ *  needs before trusting bulk saves to go out as one commit. Never throws. */
+export async function fetchWorkerInfo() {
+  const response = await fetch(`${APEX_KV_URL}/version`, { cache: 'no-store' }).catch(() => null);
+  if (!response || !response.ok) return { version: null, capabilities: [], reachable: false };
+  try {
+    const data = await response.json();
+    return {
+      version: data?.version || null,
+      capabilities: Array.isArray(data?.capabilities) ? data.capabilities : [],
+      reachable: true,
+    };
+  } catch {
+    return { version: null, capabilities: [], reachable: false };
+  }
+}
+
 /** Read the maintenance-mode state (public). Never throws. */
 export async function fetchMaintenanceStatus() {
   const response = await fetch(`${APEX_KV_URL}/maintenance`, { cache: 'no-store' }).catch(() => null);
@@ -172,6 +231,29 @@ export async function setMaintenance(on, message = '') {
  * Write ONE entry (value|wiki|map|crate) straight to the KV database.
  * Concurrent-safe: no full-bundle overwrite, records history server-side.
  */
+/**
+ * Cloudflare's free plan allows 1,000 KV writes per day and every save costs
+ * several of them. These results therefore carry the extra fields the admin UI
+ * needs to react precisely: `code` ('kv_put_quota' when the daily limit is hit),
+ * `resetAt` (when the allowance comes back), `writes` (what this call cost) and
+ * the plan `limit`. Older workers simply omit them.
+ */
+function publishResult(response, data) {
+  return {
+    ok: !!(response && response.ok),
+    status: response ? response.status : 0,
+    version: data.version,
+    error: data.error,
+    code: data.code,
+    resetAt: data.resetAt,
+    writes: data.writes,
+    limit: data.limit,
+    hint: data.hint,
+    rows: data.rows,
+    audit: data.audit,
+  };
+}
+
 export async function pushKvEntry(section, slug, entry) {
   const response = await fetch(`${APEX_KV_URL}/overrides/${section}/${encodeURIComponent(slug)}`, {
     method: 'POST',
@@ -179,7 +261,39 @@ export async function pushKvEntry(section, slug, entry) {
     body: JSON.stringify(entry),
   }).catch(() => null);
   const data = response ? await response.json().catch(() => ({})) : {};
-  return { ok: !!(response && response.ok), status: response ? response.status : 0, version: data.version, error: data.error, audit: data.audit };
+  return publishResult(response, data);
+}
+
+/**
+ * Write MANY rows in one commit — one bundle write + one change-log write
+ * instead of a full publish per row. `entries` = [{ section, slug, row }]
+ * (use `{ delete: true }` to remove one). Falls back to the per-row endpoint
+ * when the deployed worker predates /overrides/batch.
+ */
+export async function pushBatchToKV(entries) {
+  const list = Array.isArray(entries) ? entries.filter((entry) => entry && entry.section && entry.slug) : [];
+  if (!list.length) return { ok: true, status: 0, rows: 0, writes: 0, version: undefined };
+  const response = await fetch(`${APEX_KV_URL}/overrides/batch`, {
+    method: 'POST',
+    headers: getAdminHeaders(),
+    body: JSON.stringify({ entries: list }),
+  }).catch(() => null);
+  const data = response ? await response.json().catch(() => ({})) : {};
+  if (response && response.status === 404) {
+    // Legacy worker: do the rows one by one so the edit still lands.
+    let version;
+    let writes = 0;
+    for (const entry of list) {
+      const result = entry.delete
+        ? await deleteKvEntry(entry.section, entry.slug)
+        : await pushKvEntry(entry.section, entry.slug, entry.row);
+      if (!result.ok) return { ...result, rows: 0, legacy: true };
+      version = result.version ?? version;
+      writes += result.writes ?? 4;
+    }
+    return { ok: true, status: 200, rows: list.length, writes, version, legacy: true };
+  }
+  return { ...publishResult(response, data), legacy: false };
 }
 
 /** Remove ONE entry from the KV database (records history server-side). */
@@ -189,7 +303,7 @@ export async function deleteKvEntry(section, slug) {
     headers: getAdminHeaders(),
   }).catch(() => null);
   const data = response ? await response.json().catch(() => ({})) : {};
-  return { ok: !!(response && response.ok), status: response ? response.status : 0, version: data.version, error: data.error, audit: data.audit };
+  return publishResult(response, data);
 }
 
 /** Shared recent-changes feed. Strict callers distinguish an error from an empty feed. */
@@ -277,7 +391,70 @@ export async function restoreOverridesBackup() {
   try { return await response.json(); } catch { return null; }
 }
 
-/** Read the Discord Gateway bot configuration (owner/admin only). */
+/** Public player-facing update logs (/changelog). */
+export async function fetchUpdateLogs() {
+  const response = await fetch(`${APEX_KV_URL}/update-logs`, { cache: 'no-store' }).catch(() => null);
+  if (!response || !response.ok) return [];
+  try {
+    const data = await response.json();
+    return Array.isArray(data?.entries) ? data.entries : [];
+  } catch { return []; }
+}
+
+/** Publish a player-facing update log entry (+ posts to Update Logs Discord webhook). */
+export async function publishUpdateLog(payload) {
+  const response = await fetch(`${APEX_KV_URL}/update-logs`, {
+    method: 'POST',
+    headers: getAdminHeaders(),
+    body: JSON.stringify(payload),
+  }).catch(() => null);
+  const data = response ? await response.json().catch(() => ({})) : {};
+  return { ok: Boolean(response && response.ok), status: response ? response.status : 0, ...data };
+}
+
+/** Remove an update log entry (Owner/Admin). */
+export async function deleteUpdateLog(id) {
+  const response = await fetch(`${APEX_KV_URL}/update-logs/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+    headers: getAdminHeaders(),
+  }).catch(() => null);
+  const data = response ? await response.json().catch(() => ({})) : {};
+  return { ok: Boolean(response && response.ok), status: response ? response.status : 0, ...data };
+}
+
+/** Masked configuration status of the 4 Discord webhooks (Owner only). */
+export async function fetchDiscordWebhooksStatus() {
+  const response = await fetch(`${APEX_KV_URL}/admin/webhooks`, {
+    headers: getAdminHeaders(),
+    cache: 'no-store',
+  }).catch(() => null);
+  const data = response ? await response.json().catch(() => ({})) : {};
+  return { ok: Boolean(response && response.ok), status: response ? response.status : 0, channels: data.channels || null, error: data.error };
+}
+
+/** Save one or more of the 4 Discord webhook URLs cleanly in KV (Owner only). */
+export async function saveDiscordWebhooks(channels) {
+  const response = await fetch(`${APEX_KV_URL}/admin/webhooks`, {
+    method: 'POST',
+    headers: getAdminHeaders(),
+    body: JSON.stringify({ channels }),
+  }).catch(() => null);
+  const data = response ? await response.json().catch(() => ({})) : {};
+  return { ok: Boolean(response && response.ok), status: response ? response.status : 0, channels: data.channels || null, error: data.error };
+}
+
+/** Send a safe test message to one of the 4 Discord webhook channels (Owner only). */
+export async function testDiscordWebhook(channel) {
+  const response = await fetch(`${APEX_KV_URL}/admin/webhooks/test`, {
+    method: 'POST',
+    headers: getAdminHeaders(),
+    body: JSON.stringify({ channel }),
+  }).catch(() => null);
+  const data = response ? await response.json().catch(() => ({})) : {};
+  return { ok: Boolean(response && response.ok), status: response ? response.status : 0, error: data.error };
+}
+
+/** Read Discord 24/7 Gateway Bot configuration (Owner/Admin). */
 export async function fetchDiscordBotConfig() {
   const response = await fetch(`${APEX_KV_URL}/discord-bot/config`, {
     headers: getAdminHeaders(),
@@ -295,7 +472,7 @@ export async function fetchDiscordBotConfig() {
   };
 }
 
-/** Save bot configuration through the authenticated Worker endpoint. */
+/** Save Discord 24/7 Gateway Bot configuration cleanly (Owner/Admin). */
 export async function saveDiscordBotConfig(config) {
   const response = await fetch(`${APEX_KV_URL}/discord-bot/config`, {
     method: 'POST',
@@ -312,7 +489,7 @@ export async function saveDiscordBotConfig(config) {
   };
 }
 
-/** Read Gateway bot connection state, synced server lists, and activity logs. */
+/** Read Gateway Bot live connection state, synced channels/roles & recent action logs (Owner/Admin). */
 export async function fetchDiscordBotState() {
   const response = await fetch(`${APEX_KV_URL}/discord-bot/state`, {
     headers: getAdminHeaders(),
@@ -330,7 +507,7 @@ export async function fetchDiscordBotState() {
   };
 }
 
-/** Clear the stored Discord bot activity log (owner/admin only). */
+/** Clear stored Discord Bot activity logs (Owner/Admin). */
 export async function clearDiscordBotLogs() {
   const response = await fetch(`${APEX_KV_URL}/discord-bot/logs`, {
     method: 'DELETE',

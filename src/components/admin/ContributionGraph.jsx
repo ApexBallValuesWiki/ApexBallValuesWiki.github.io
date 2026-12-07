@@ -4,7 +4,6 @@ import './ContributionGraph.css';
 
 const HISTORICAL_EDIT_COUNTS = {
   'gustavo.rb1410@gmail.com': { value: 90, wiki: 83 },      // 173 edits total
-  'destroyha3@gmail.com': { value: 117, wiki: 0 },         // 117 edits total (Nose)
   'treymurphy3rd@gmail.com': { value: 84, wiki: 0 },       // 84 edits total (DancyBalls)
   'bananatempest25@gmail.com': { value: 30, wiki: 44 },    // 74 edits total (Nemuiito)
   'gloomy302010@gmail.com': { value: 0, wiki: 74 },        // 74 edits total (Gloomy)
@@ -83,8 +82,9 @@ export default function ContributionGraph({ valueLogs = [], wikiLogs = [] }) {
     const allMembersList = [];
     let colorIdx = 0;
 
-    // First collect all team members and compute exact percentage share
-    Object.keys(TEAM_MEMBERS).forEach((email) => {
+    // First collect all team members (static roster + any dynamic log editors)
+    const memberEmails = [...new Set([...Object.keys(TEAM_MEMBERS), ...counts.keys()])];
+    memberEmails.forEach((email) => {
       const count = counts.get(email) || 0;
       const member = getTeamMember(email);
       const percent = total > 0 ? count / total : 0;

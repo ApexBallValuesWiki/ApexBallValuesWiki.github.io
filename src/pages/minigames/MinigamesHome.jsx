@@ -10,6 +10,8 @@ import partyManDecoration from '../../assets/units/provided/partyman.png';
 import kingBallDecoration from '../../assets/units/provided/kingball.png';
 import elfCommanderDecoration from '../../assets/units/provided/elfcommander.png';
 import './Minigames.css';
+import KineticText from '../../components/KineticText';
+import AdSlot from '../../components/AdSlot';
 
 const BK_STATS_KEY = 'apex-ball-knowledge-stats-v1';
 const BONO_STATS_KEY = 'apex-ballonomics-stats-v1';
@@ -29,7 +31,7 @@ const fadeUp = {
   animate: (delay = 0) => ({
     opacity: 1,
     y: 0,
-    transition: { duration: 0.42, ease: [0.22, 1, 0.36, 1], delay },
+    transition: { duration: 1.05, ease: [0.22, 1, 0.36, 1], delay },
   }),
 };
 
@@ -72,10 +74,12 @@ export default function MinigamesHome() {
   return (
     <main className="mg-page">
       <motion.section className="mg-hero" variants={fadeUp} initial="initial" animate="animate">
-        <h1>MINIGAMES</h1>
+        <KineticText as="h1" text="MINIGAMES" />
         <p className="mg-tagline">Three daily games built on Ball TD unit stats, values, and icons.</p>
         <p className="mg-time-note">Daily puzzles reset at 3PM EST.</p>
       </motion.section>
+
+      <AdSlot placement="banner" />
 
       <motion.div className="mg-grid" variants={fadeUp} initial="initial" animate="animate" custom={0.08}>
         {games.map((game) => (
@@ -91,6 +95,8 @@ export default function MinigamesHome() {
           </Link>
         ))}
       </motion.div>
+
+      <AdSlot placement="native" />
     </main>
   );
 }

@@ -2,20 +2,23 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <!-- Progressive enhancement: the crawlable text snapshot in #root is shown
-         only to clients that do NOT run JavaScript (crawlers, no-JS visitors).
-         With JavaScript the real app replaces it instantly, so there is no
-         flash of a plain-text page. Same HTML is served to everyone. -->
+    <!-- Security headers: GH Pages cannot set response headers, so the
+         equivalent protections ship as meta tags. Ad directives permit
+         AdsTerra / bauval.org dynamic scripts, creative frames, styles,
+         fonts, and bidder connections; frame-ancestors/XFO cannot be
+         enforced from meta. -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://*.highperformanceformat.com https://*.effectivegatecpm.com https://*.profitableratecpmnetwork.com https://*.topcreativeformat.com https://*.adsterra.com https://bauval.org https://*.bauval.org https:; style-src 'self' 'unsafe-inline' https:; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; font-src 'self' data: https:; connect-src 'self' https://apex-db.apexballtd-admin.workers.dev https://rfeoicbcprziqlcmbjgi.supabase.co https://*.highperformanceformat.com https://*.effectivegatecpm.com https://*.profitableratecpmnetwork.com https://*.topcreativeformat.com https://*.adsterra.com https://bauval.org https://*.bauval.org https: ws://localhost:5173 ws://127.0.0.1:5173; worker-src 'self' blob:; frame-src 'self' data: blob: about: https://*.highperformanceformat.com https://*.effectivegatecpm.com https://*.profitableratecpmnetwork.com https://*.topcreativeformat.com https://*.adsterra.com https://bauval.org https://*.bauval.org https:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'" />
+    <meta http-equiv="X-Content-Type-Options" content="nosniff" />
+    <meta http-equiv="Referrer-Policy" content="strict-origin-when-cross-origin" />
     <script>document.documentElement.classList.add('apex-js')</script>
     <script>
-      // Self-Healing SPA: Automatically recover from Vite Chunk/CSS Preload Failures
       (function() {
         function triggerReload() {
           var now = Date.now();
           var lastReload = sessionStorage.getItem('apex-last-reload');
           if (!lastReload || (now - parseInt(lastReload, 10)) > 8000) {
             sessionStorage.setItem('apex-last-reload', now);
-            console.warn('Chunk load/preload failure detected. Self-healing reload triggered!');
+            console.warn('Chunk load/preload failure detected. Self-healing reload triggered.');
             window.location.reload();
           }
         }
@@ -37,15 +40,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#000000" />
     <link rel="manifest" href="./manifest.webmanifest" />
-    <meta name="description" content="Apex WIKI &amp; Values — Ball Tower Defense companion. Unit database, live trade values, and trade calculator." />
-    <!-- Site-ownership verification only. This tag loads NOTHING and serves NO
-         ads. The AdSense script and ad units are injected dynamically by
-         src/utils/ads.js only after approval, consent, host, route and the
-         VITE_ADS_ENABLED gate all pass. See ADSENSE-FREE-SETUP.md. -->
-    <meta name="google-adsense-account" content="ca-pub-2832011907708910" />
-    <title>Apex WIKI &amp; Values — Ball Tower Defense</title>
-    <!-- Styles the crawlable HTML snapshot that lives inside #root until the
-         app boots. Scoped to .apex-static so it cannot affect the real UI. -->
+    <meta name="description" content="Apex WIKI &amp; Values | Ball Tower Defense companion. Unit database, live trade values, and trade calculator." />
+    <title>Apex WIKI &amp; Values | Ball Tower Defense</title>
     <style>
       .apex-static{max-width:820px;margin:0 auto;padding:48px 20px 96px;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.75;color:#e9e9f2;background:#0b0b10}
       .apex-static h1{font-size:clamp(2rem,5vw,3rem);line-height:1.1;margin:0 0 18px;letter-spacing:-.03em}

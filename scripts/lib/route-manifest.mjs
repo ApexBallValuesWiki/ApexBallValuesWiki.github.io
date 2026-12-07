@@ -11,12 +11,42 @@
 // social-cards-core.mjs uses the SAME list to render the PNGs, so a route can
 // never point at a card that does not exist.
 import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 
 import { ALL_UNITS } from '../../src/data/units.js';
-import { UNIT_RARITIES } from '../../src/data/taxonomy.js';
+import { UNIT_RARITIES, SKIN_CATEGORIES } from '../../src/data/taxonomy.js';
 import { ITEM_GROUPS } from '../../src/data/items.js';
+import { ALL_MAPS } from '../../src/data/maps.js';
+import { ALL_SKINS, ALL_SHINY_SKINS } from '../../src/data/skins.js';
+import { WIKI_ITEM_SECTIONS, wikiSectionForAdminGroup } from '../../src/config/wikiSections.js';
 
 export const SITE_NAME = 'Apex WIKI & Values';
+
+// Build-time snapshot for routes created from admin-managed content. This is
+// also the same reviewed bundle baked into the app; do not fetch a second copy.
+const STATIC_BUNDLE = (() => {
+  try {
+    return JSON.parse(readFileSync(join(process.cwd(), 'public/overrides/staticOverrides.json'), 'utf8'));
+  } catch { return {}; }
+})();
+
+// Admin-created items, maps and skins need real prerendered pages too (not a
+// client-only 404 when a share link is opened directly).
+const BAKED_ITEMS = Object.entries(STATIC_BUNDLE.itemOverrides || {}).map(([slug, row]) => ({
+  ...(row && typeof row === 'object' ? row : {}),
+  slug,
+  name: row?.name || slug,
+  group: row?.group || 'Item',
+}));
+const BAKED_MAPS = Object.entries(STATIC_BUNDLE.mapOverrides || {}).map(([slug, row]) => ({
+  ...(row && typeof row === 'object' ? row : {}),
+  slug,
+  name: row?.name || slug,
+}));
+const BAKED_SKINS = Object.entries(STATIC_BUNDLE.wikiOverrides || {})
+  .filter(([, row]) => row && typeof row === 'object' && row.kind === 'skin')
+  .map(([slug, row]) => ({ ...row, slug, name: row.name || slug }));
 export const DEFAULT_DESCRIPTION =
   'Apex WIKI & Values — the complete companion for Ball Tower Defense by Cash Grab Studios $$$$. Unit database, live trade values, and trade calculator.';
 
@@ -76,11 +106,55 @@ export function buildRouteManifest() {
   addRoute('/changelog', { title: "What's new — Changelog", priority: '0.4' });
   addRoute('/invite', { title: 'Team invite — APEX WIKI & Values', priority: '0.1' });
   addRoute('/values/afford', { title: 'What can I afford? — APEX Values', priority: '0.6' });
+  for (const [section, label] of [
+    ['artifacts', 'Artifacts'],
+    ['gamepasses', 'Gamepasses'],
+    ['crates', 'Crates'],
+  ]) {
+    addRoute(`/values/${section}`, {
+      title: `${label} values — APEX Values`,
+      description: `Live trade values for every ${label.replace(/s$/, '').toLowerCase()} in Ball Tower Defense, in value, gems and coins.`,
+      priority: '0.5',
+    });
+  }
   addRoute('/wiki', { title: 'WIKI — Ball Tower Defense database', priority: '0.9' });
   addRoute('/wiki/compare', { title: 'Compare Units', priority: '0.5' });
+
+  // Keep the Apex Map and Skin catalogue shareable and prerendered, including
+  // the corresponding normal/shiny detail routes.
+  addRoute('/wiki/maps', { title: 'Maps — Ball Tower Defense WIKI', priority: '0.6' });
+  const mapsBySlug = new Map([...ALL_MAPS, ...BAKED_MAPS].map((map) => [map.slug, map]));
+  for (const map of mapsBySlug.values()) {
+    addRoute(`/wiki/maps/${enc(map.slug)}`, {
+      title: `${map.name || map.slug} — Map`,
+      description: `${map.name || map.slug} map details and difficulty in Ball Tower Defense.`,
+      type: 'article', priority: '0.5',
+    });
+  }
+
+  for (const category of SKIN_CATEGORIES) {
+    addRoute(`/wiki/skins/${enc(category)}`, { title: `${category} Skins — WIKI`, priority: '0.5' });
+    addRoute(`/wiki/shiny-skins/${enc(category)}`, { title: `Shiny ${category} Skins — WIKI`, priority: '0.5' });
+    const normal = [...ALL_SKINS.filter((skin) => skin.category === category), ...BAKED_SKINS.filter((skin) => (skin.category || 'Normie') === category && !skin.shiny)];
+    const shiny = [...ALL_SHINY_SKINS.filter((skin) => skin.category === category), ...BAKED_SKINS.filter((skin) => (skin.category || 'Normie') === category && skin.shiny)];
+    for (const skin of normal) {
+      addRoute(`/wiki/skins/${enc(category)}/${enc(skin.slug)}`, {
+        title: `${skin.name || skin.slug} — Skin`,
+        description: `${skin.name || skin.slug} skin details in the ${category} category.`,
+        type: 'article', priority: '0.5',
+      });
+    }
+    for (const skin of shiny) {
+      addRoute(`/wiki/shiny-skins/${enc(category)}/${enc(skin.slug)}`, {
+        title: `Shiny ${skin.name || skin.slug} — Skin`,
+        description: `Shiny ${skin.name || skin.slug} skin details in the ${category} category.`,
+        type: 'article', priority: '0.5',
+      });
+    }
+  }
+
   addRoute('/wiki/units', { title: 'Units', priority: '0.7' });
   addRoute('/wiki/units/search', { title: 'Search Units', priority: '0.4' });
-  addRoute('/wiki/items', { title: 'Items', priority: '0.6' });
   addRoute('/bug-report', { title: 'Report a Bug', priority: '0.3' });
   addRoute('/values', { title: 'Trade Values — live Ball TD values', priority: '0.9' });
   addRoute('/values/units', { title: 'Unit Values', priority: '0.7' });
@@ -141,6 +215,46 @@ export function buildRouteManifest() {
         priority: '0.7',
       });
     }
+  }
+
+  // ---- Active WIKI item sections -----------------------------------------
+  for (const section of WIKI_ITEM_SECTIONS) {
+    addRoute(`/wiki/${section.path}`, {
+      title: `${section.label} - WIKI`,
+      description: `${section.label} in Ball Tower Defense. Browse entries on ${SITE_NAME}.`,
+      priority: '0.6',
+    });
+  }
+  for (const section of WIKI_ITEM_SECTIONS) {
+    const staticItems = section.staticGroups.flatMap((group) => ITEM_GROUPS[group] || []);
+    for (const item of staticItems) {
+      addRoute(`/wiki/${section.path}/${enc(item.slug)}`, {
+        title: `${item.name} - ${section.label}`,
+        description: `${item.name} (${section.label}) in Ball Tower Defense.`,
+        type: 'article', priority: '0.5',
+      });
+    }
+  }
+  for (const section of WIKI_ITEM_SECTIONS) {
+    for (const group of section.adminGroups) {
+      addRoute(`/wiki/items/${enc(group)}`, {
+        title: `${group} - Items`,
+        description: `${group} entries created in the APEX admin panel.`,
+        priority: '0.5',
+      });
+    }
+  }
+  for (const item of BAKED_ITEMS) {
+    if (/^(trait|reforge|skin|currenc|items?)/i.test(String(item.group || '').trim())) continue;
+    const section = wikiSectionForAdminGroup(item.group);
+    if (!section) continue;
+    const path = `/wiki/${section.path}/${enc(item.slug)}`;
+    const label = section.label;
+    addRoute(path, {
+      title: `${item.name} - ${label}`,
+      description: `${item.name} (${label}) in Ball Tower Defense.`,
+      type: 'article', priority: '0.5',
+    });
   }
 
   return routes;

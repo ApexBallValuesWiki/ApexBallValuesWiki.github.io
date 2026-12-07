@@ -137,7 +137,7 @@ export default function UnitSearchPanel({ basePath, autoFocus = true, units: pro
                         onClick={() => goTo(unit)}
                         style={{ borderColor: `${unitGlow}33` }}
                       >
-                        <UnitIcon slug={unit.slug} name={unit.name} glowColor={unitGlow} shiny={isShinyRarity(unit.rarity)} size={48} />
+                        <UnitIcon slug={unit.slug} name={unit.name} glowColor={unitGlow} shiny={isShinyRarity(unit.rarity)} size={48} imageUrl={unit.imageUrl} />
                         <span className="usp-card-name">{unit.name}</span>
                         <span className="usp-card-rarity" style={{ color: unitGlow }}>{unit.rarity}</span>
                         {unit.hasValue && (
@@ -163,7 +163,7 @@ export default function UnitSearchPanel({ basePath, autoFocus = true, units: pro
                   onClick={() => goTo(unit)}
                   onMouseEnter={() => setSelectedIdx(i)}
                 >
-                  <UnitIcon slug={unit.slug} name={unit.name} glowColor={unitGlow} shiny={isShinyRarity(unit.rarity)} size={36} />
+                  <UnitIcon slug={unit.slug} name={unit.name} glowColor={unitGlow} shiny={isShinyRarity(unit.rarity)} size={36} imageUrl={unit.imageUrl} />
                   <div className="usp-row-info">
                     <span className="usp-row-name">{unit.name}</span>
                     <span className="usp-row-meta" style={{ color: unitGlow }}>{unit.rarity} · {unit.type || 'Unit'}</span>

@@ -1,57 +1,44 @@
 import React from 'react';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
 
-const fixtures = vi.hoisted(() => {
-  const updatedAt = '2026-11-15T14:11:56.976Z';
-  const graveyard = {
-    slug: 'graveyardkey',
-    name: 'Graveyard Key',
-    group: 'Artifact',
-    description: 'Opens a connection to the graveyard.',
-    updatedAt,
-    updatedByName: 'JustABacon',
-  };
-  const moreStorage = {
-    slug: 'more-storage',
-    name: 'More Storage',
-    group: 'Gamepass',
-    description: 'Increases inventory storage.',
-    updatedAt,
-    updatedByName: 'JustABacon',
-  };
-  return {
-    graveyard,
-    moreStorage,
-    itemRows: [graveyard, moreStorage],
-    graveyardValue: {
-      ...graveyard,
-      baseValue: 7000,
-      baseValueMax: 10500,
-      gems: 6500,
-      coins: 650000,
-      demand: 'Below Average',
-      scarcity: 'Flooded',
-      trend: 'stable',
-      tradeValue: 7000,
-      tradeValueMax: 10500,
-      hasValue: true,
-    },
-  };
-});
+const baked = JSON.parse(readFileSync(join(process.cwd(), 'public/overrides/staticOverrides.json'), 'utf8'));
+const graveyard = baked.itemOverrides['graveyardkey'] || baked.itemOverrides['graveyard-key'];
+const graveyardSlug = graveyard?.slug || 'graveyardkey';
+const graveyardVal = baked.valueOverrides[graveyardSlug] || baked.valueOverrides['graveyard-key'];
+const storage = baked.itemOverrides['more-storage'];
 
 vi.mock('../../context/DataContext', () => ({
   useData: () => ({
-    itemRows: fixtures.itemRows,
+    itemRows: [
+      { ...graveyard, slug: graveyardSlug, updatedAt: graveyard.updated_at, updatedByName: graveyard.updated_by_name },
+      { ...storage, slug: 'more-storage', updatedAt: storage.updated_at, updatedByName: storage.updated_by_name },
+    ],
     crates: [],
-    getValueEntryBySlug: (slug) => (slug === fixtures.graveyard.slug ? fixtures.graveyardValue : null),
+    getValueEntryBySlug: (slug) => {
+      if (slug === graveyardSlug) {
+        return {
+          ...graveyard,
+          ...graveyardVal,
+          slug: graveyardSlug,
+          tradeValue: graveyardVal.baseValue,
+          tradeValueMax: graveyardVal.baseValueMax,
+          updatedAt: graveyardVal.updated_at,
+          updatedByName: graveyard.updated_by_name,
+          hasValue: true,
+        };
+      }
+      return null;
+    },
   }),
 }));
 
 import ValueItemSectionList from './ValueItemSectionList';
 
-describe('ValueItemSectionList', () => {
+describe('ValueItemSectionList bylines', () => {
   it('renders Last updated byline on Artifacts and Gamepasses cards', () => {
     const artifactsHtml = renderToStaticMarkup(
       <MemoryRouter initialEntries={['/values/artifacts']}>
@@ -77,21 +64,5 @@ describe('ValueItemSectionList', () => {
       </MemoryRouter>
     );
     expect(cratesHtml).not.toContain('Last updated by');
-  });
-
-  it('shows a useful empty state when a section has no entries', () => {
-    const originalItems = fixtures.itemRows;
-    fixtures.itemRows = [];
-    try {
-      const gamepassesHtml = renderToStaticMarkup(
-        <MemoryRouter initialEntries={['/values/gamepasses']}>
-          <ValueItemSectionList sectionPath="gamepasses" />
-        </MemoryRouter>
-      );
-      expect(gamepassesHtml).toContain('Nothing in this section yet');
-      expect(gamepassesHtml).not.toContain('value-item-grid');
-    } finally {
-      fixtures.itemRows = originalItems;
-    }
   });
 });

@@ -1,7 +1,7 @@
 // ============================================================================
-// Shiny sync engine — shared by the per-save auto-sync (AdminHome) and the
-// bulk Shiny Sync panel. Extracted from AdminHome so both paths compute the
-// shiny variant EXACTLY the same way (single source of truth).
+// Shiny sync engine — shared by the per-save auto-sync and the bulk Shiny Sync
+// panel. Extracted so both paths compute stats identically while STRICTLY
+// isolating shiny artwork from normal unit saves.
 // ============================================================================
 import { isShinyRarity } from '../data/taxonomy';
 
@@ -67,23 +67,46 @@ export function scaleUpgrades(upgrades, multiplier) {
 
 /**
  * Build the canonical shiny payload from a normal unit's published wiki
- * payload. Pure function — no React, no state, no network.
+ * payload. Pure function.
+ *
+ * Image isolation rule: updating a Normal unit's stats or artwork MUST NEVER
+ * copy its image fields onto the Shiny variant or overwrite an existing Shiny
+ * image asset (e.g., AutumnBall -> Shiny AutumnBall).
  */
-export function buildShinyPayload(normalPayload, normalUnit, allUnits) {
+export function buildShinyPayload(normalPayload, normalUnit, allUnits, existingShinyRow = null) {
   if (!normalUnit || isShinyRarity(normalUnit.rarity)) return null;
   const shinyUnit = findShinyUnit(normalUnit, allUnits);
   const shinySlug = shinyUnit ? shinyUnit.slug : makeShinySlug(normalUnit.slug);
-  return {
-    ...normalPayload,
+  const rest = { ...(normalPayload || {}) };
+  delete rest.image_url;
+  delete rest.imageUrl;
+  delete rest.fallbackImageUrl;
+  delete rest.image;
+
+  const preservedImage =
+    existingShinyRow?.image_url
+    || existingShinyRow?.imageUrl
+    || shinyUnit?.imageUrl
+    || null;
+
+  const payload = {
+    ...rest,
     slug: shinySlug,
     name: shinyUnit ? shinyUnit.name : normalUnit.name,
     rarity: `Shiny ${normalUnit.rarity}`,
-    min_max_stats: scaleDamageStats(normalPayload.min_max_stats, SHINY_DAMAGE_MULTIPLIER),
-    upgrades: scaleUpgrades(normalPayload.upgrades, SHINY_DAMAGE_MULTIPLIER),
+    min_max_stats: scaleDamageStats(normalPayload?.min_max_stats, SHINY_DAMAGE_MULTIPLIER),
+    upgrades: scaleUpgrades(normalPayload?.upgrades, SHINY_DAMAGE_MULTIPLIER),
     updated_at: new Date().toISOString(),
     updated_by: 'shiny-autosync',
-    custom_unit: normalPayload.custom_unit || false,
+    custom_unit: normalPayload?.custom_unit || false,
   };
+
+  if (preservedImage) {
+    payload.image_url = preservedImage;
+    payload.imageUrl = preservedImage;
+  }
+
+  return payload;
 }
 
 /**
@@ -92,9 +115,9 @@ export function buildShinyPayload(normalPayload, normalUnit, allUnits) {
  * sync). Powers the bulk Shiny Sync scanner.
  */
 export function shinyDiff(basePayload, shinyRow, normalUnit, allUnits) {
-  const expected = buildShinyPayload(basePayload, normalUnit, allUnits);
-  if (!expected) return null; // base is itself shiny / not syncable
-  if (!shinyRow) return ['missing']; // no shiny row yet
+  const expected = buildShinyPayload(basePayload, normalUnit, allUnits, shinyRow);
+  if (!expected) return null;
+  if (!shinyRow) return ['missing'];
   const fields = ['name', 'rarity', 'min_max_stats', 'upgrades'];
   return fields.filter((f) => JSON.stringify(expected[f] ?? null) !== JSON.stringify(shinyRow[f] ?? null));
 }

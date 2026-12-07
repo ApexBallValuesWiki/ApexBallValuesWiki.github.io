@@ -586,7 +586,7 @@ export default function ThemeStudio() {
   const currentRadiusKey = CARD_RADII.find((r) => Math.abs(r.px - currentRadiusPx) <= 2)?.value || '';
 
   return (
-    <PageShell sidebarTitle="THEME STUDIO" navTree={[]}>
+    <PageShell sidebarTitle="THEME STUDIO" navTree={[]} showAds={false}>
       <section className="ts-hero">
         <DepthScene className="ts-hero-depth" />
         <div className="ts-hero-copy">

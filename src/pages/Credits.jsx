@@ -1,5 +1,7 @@
 import { motion } from 'framer-motion';
+import { TEAM_MEMBERS } from '../utils/teamMembers';
 import './Credits.css';
+import KineticText from '../components/KineticText';
 
 const fadeUp = {
   initial: { opacity: 0, y: 26 },
@@ -19,22 +21,21 @@ const cardVariants = {
   animate: { opacity: 1, y: 0, scale: 1, transition: { duration: 0.72, ease: [0.16, 1, 0.3, 1] } },
 };
 
-const credits = [
-  { name: 'Gustavo', role: 'Owner', emoji: '👑', icon: 'crown', tier: 'owner' },
-  { name: 'Nemuiito', role: 'Co-Owner', emoji: '👑', icon: 'crown', tier: 'owner' },
-  { name: 'Silly Goober', role: 'Admin', emoji: '🎩', icon: 'hammer', tier: 'lead' },
-  { name: 'Horren Balls', role: 'Editor', emoji: '📃', icon: 'tube', tier: 'tester' },
-  { name: 'Izak', role: 'Editor', emoji: '📃', icon: 'tube', tier: 'tester' },
-  { name: 'Moonlight', role: 'Editor', emoji: '🌙', icon: 'tube', tier: 'tester' },
-  { name: 'Knwasdo', role: 'Editor', emoji: '📝', icon: 'tube', tier: 'tester' },
-  { name: 'Nose', role: 'Editor', emoji: '📃', icon: 'tube', tier: 'tester' },
-];
+// Public names only — derive this page from the checked-in Apex team roster so
+// names and displayed permissions cannot drift from the admin identity map.
+const credits = Object.values(TEAM_MEMBERS).map((member) => ({
+  name: member.name,
+  role: member.roleLabel,
+  emoji: member.icon,
+  icon: member.roleKey === 'owner' ? 'crown' : member.roleKey === 'admin' ? 'hammer' : 'tube',
+  tier: member.roleKey === 'owner' ? 'owner' : member.roleKey === 'admin' ? 'lead' : 'tester',
+}));
 
 export default function Credits() {
   return (
     <main className="credits-page">
       <motion.section className="credits-hero" variants={fadeUp} initial="initial" animate="animate">
-        <h1>Credits</h1>
+        <KineticText as="h1" text="Credits" />
         <p>
           The people behind the testing, feedback, and chaos that helped build the Apex WIKI &amp; Values experience.
         </p>
@@ -43,16 +44,9 @@ export default function Credits() {
       <motion.section className="credits-grid" variants={gridVariants} initial="initial" animate="animate">
         {credits.map((person) => (
           <motion.article key={person.name} className={`credit-card card ${person.tier}`} variants={cardVariants}>
-            <div className="credit-avatar-wrap" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '140px', marginBottom: '18px' }}>
+            <div className="credit-avatar-wrap">
               <CreditIcon type={person.icon} />
-              <div className="credit-icon-container" style={{
-                width: '100px', height: '100px', borderRadius: '50%', background: '#0a0a0e',
-                border: `2px solid color-mix(in srgb, var(--credit-accent) 44%, var(--border))`,
-                display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '36px',
-                boxShadow: 'inset 0 0 12px rgba(255,255,255,0.04)'
-              }}>
-                {person.emoji}
-              </div>
+              <div className="credit-icon-container">{person.emoji}</div>
             </div>
             <h2>{person.name}</h2>
             <div className="credit-role">{person.role}</div>

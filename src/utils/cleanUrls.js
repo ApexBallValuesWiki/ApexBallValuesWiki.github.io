@@ -36,7 +36,7 @@ export function normalizeUrlForCleanRouting(input) {
       isProvided = true;
     } else if (input && (typeof input.search === 'string' || typeof input.hash === 'string')) {
       const baseOrigin =
-        (typeof window !== 'undefined' && window.location?.origin) || 'https://apexballvalueswiki.github.io';
+        (typeof window !== 'undefined' && window.location?.origin) || 'https://zenithvalues.github.io';
       const basePathname =
         input.pathname || (typeof window !== 'undefined' && window.location?.pathname) || '/';
       const origin = input.origin || baseOrigin;

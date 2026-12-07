@@ -52,18 +52,6 @@ export function bootstrapAdminAccount(secret) {
   return request('/admin/bootstrap', { method: 'POST', body: { secret }, auth: false });
 }
 
-/** Public read of the Shiny O/C ranking; failures leave the local ranking in use. */
-export async function getOCRanks() {
-  const response = await fetch(`${APEX_KV_URL}/oc-ranks`, { cache: 'no-store' }).catch(() => null);
-  if (!response?.ok) return [];
-  try {
-    const data = await response.json();
-    return Array.isArray(data?.ranks) ? data.ranks : [];
-  } catch {
-    return [];
-  }
-}
-
 /** Sign-in probe used by the gate: parses the worker's actionable error code. */
 export async function probeAdminLogin(email, passcode) {
   const response = await fetch(`${APEX_KV_URL}/login`, {
@@ -86,4 +74,22 @@ export async function probeAdminLogin(email, passcode) {
     code: data.code || '',
     error,
   };
+}
+
+/** Owner only. Create / remove / rename / re-role an account — no deploy. */
+export function mutateAdminRoster(action, email, extra = {}) {
+  return request('/admin/roster', { method: 'POST', body: { action, email, ...extra } });
+}
+
+/** Public read of the Shiny O/C ranking. */
+export async function getOCRanks() {
+  const response = await fetch(`${APEX_KV_URL}/oc-ranks`, { cache: 'no-store' }).catch(() => null);
+  if (!response?.ok) return [];
+  try { const data = await response.json(); return Array.isArray(data?.ranks) ? data.ranks : []; }
+  catch { return []; }
+}
+
+/** Apex owner only. Persist a new Shiny O/C ranking. */
+export function saveOCRanks(ranks) {
+  return request('/admin/oc-ranks', { method: 'POST', body: { ranks } });
 }

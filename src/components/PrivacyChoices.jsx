@@ -8,22 +8,13 @@ import {
 } from '../utils/privacyChoices';
 import './PrivacyChoices.css';
 
-// First-party consent control for all OPTIONAL storage. Essential settings
-// and the offline cache never depend on this choice. Optional statistics and
-// advertising default to OFF and nothing optional is written before consent.
-// This first-party control governs OPTIONAL ON-DEVICE STORAGE. It is NOT a
-// Google-certified CMP: once ads are enabled, advertising consent is read
-// from Google's free "Privacy & messaging" CMP by src/utils/cmp.js, which
-// fails closed. See ENABLE-ADS.md.
+// This control applies only to optional on-device statistics. AdsTerra is
+// disclosed separately and is not controlled by these statistics settings.
 export default function PrivacyChoices() {
-  const [open, setOpen] = useState(() => getPrivacyChoice() === null);
+  const [open, setOpen] = useState(() => getPrivacyChoice()?.version !== 3);
   const [customize, setCustomize] = useState(false);
-  const [localStats, setLocalStats] = useState(false);
-  const [ads, setAds] = useState(false);
+  const [localStats, setLocalStats] = useState(() => getPrivacyChoice()?.localStats ?? false);
 
-  // The banner is fixed to the bottom. Without extra page padding it sits on
-  // top of the footer and makes links like "What's new" / "Credits" impossible
-  // to click — one of the reported "bottom pages don't work" bugs.
   useEffect(() => {
     const root = document.documentElement;
     if (open) root.dataset.privacyBanner = 'open';
@@ -33,11 +24,7 @@ export default function PrivacyChoices() {
 
   useEffect(() => {
     const show = () => {
-      const current = getPrivacyChoice();
-      if (current) {
-        setLocalStats(current.localStats);
-        setAds(current.ads);
-      }
+      setLocalStats(getPrivacyChoice()?.localStats ?? false);
       setCustomize(true);
       setOpen(true);
     };
@@ -47,10 +34,9 @@ export default function PrivacyChoices() {
 
   if (!open || typeof document === 'undefined') return null;
 
-  function choose(nextLocalStats, nextAds) {
-    savePrivacyChoice({ localStats: nextLocalStats, ads: nextAds });
-    setLocalStats(nextLocalStats);
-    setAds(nextAds);
+  function choose(nextLocalStats) {
+    savePrivacyChoice({ localStats: nextLocalStats });
+    setLocalStats(Boolean(nextLocalStats));
     setCustomize(false);
     setOpen(false);
   }
@@ -60,17 +46,13 @@ export default function PrivacyChoices() {
       <div className="privacy-choice-copy">
         <h2 id="privacy-choice-title">Your privacy choices</h2>
         <p id="privacy-choice-description">
-          We store only essential settings (appearance, accessibility and an offline cache) on your device. Optional visit statistics and advertising are <strong>off by default</strong>. Children should ask a parent or guardian before choosing.
+          Optional on-device visit statistics are off by default. This choice controls statistics only. AdsTerra ads may load automatically on eligible content routes on both realms; this panel does not turn advertising off. See the Privacy and Cookie notices for details.
         </p>
         {customize && (
-          <div className="privacy-choice-options" style={{ display: 'grid', gap: 6, margin: '10px 0' }}>
+          <div className="privacy-choice-options" style={{ display: 'grid', gap: 8, margin: '10px 0' }}>
             <label style={{ fontSize: '0.8rem', display: 'flex', gap: 8, alignItems: 'center' }}>
-              <input type="checkbox" checked={localStats} onChange={(e) => setLocalStats(e.target.checked)} />
-              Optional on-device statistics (local achievements only)
-            </label>
-            <label style={{ fontSize: '0.8rem', display: 'flex', gap: 8, alignItems: 'center' }}>
-              <input type="checkbox" checked={ads} onChange={(e) => setAds(e.target.checked)} />
-              Optional statistics and ad cookies (ad consent is handled by Google's consent message when ads are on)
+              <input type="checkbox" checked={localStats} onChange={(event) => setLocalStats(event.target.checked)} />
+              Optional on-device visit statistics
             </label>
           </div>
         )}
@@ -85,15 +67,15 @@ export default function PrivacyChoices() {
         <Link to="/contact" onClick={() => setOpen(false)}>Contact</Link>
       </div>
       <div className="privacy-choice-actions">
-        <button type="button" onClick={() => choose(false, false)}>Reject optional</button>
+        <button type="button" onClick={() => choose(false)}>Reject statistics</button>
         {customize ? (
-          <button type="button" onClick={() => choose(localStats, ads)}>Save choices</button>
+          <button type="button" onClick={() => choose(localStats)}>Save statistics choice</button>
         ) : (
           <button type="button" onClick={() => setCustomize(true)}>Customize</button>
         )}
-        <button type="button" onClick={() => choose(true, true)}>Accept all</button>
+        <button type="button" onClick={() => choose(true)}>Enable statistics</button>
       </div>
     </section>,
-    document.body
+    document.body,
   );
 }

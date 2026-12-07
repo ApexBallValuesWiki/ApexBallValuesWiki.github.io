@@ -16,7 +16,6 @@ import KineticText from '../../components/KineticText';
 import ValueEntryPicker from '../../components/ValueEntryPicker';
 import { CURRENCIES, CURRENCY_BY_SLUG, clampQuantity, isCurrencySlug } from '../../data/currency';
 import { formatCompactNumber, formatFullNumber, parseCompactValue } from '../../utils/formatNumber';
-import AdSlot from '../../components/AdSlot';
 import { incrementStat } from '../../utils/achievements';
 import { renderTradeCard, canvasToBlob, downloadCanvas } from '../../utils/tradeCardRender';
 import calculatorDecoration from '../../assets/units/provided/hephaestusball.png';
@@ -421,7 +420,6 @@ export default function TradeCalculator() {
       </div>
 
       <TradeHistory history={history} onLoad={loadHistoryTrade} onDelete={deleteHistoryTrade} />
-      <AdSlot placement="calculator" />
 
       {currencyModal && (
         <CurrencyAmountModal

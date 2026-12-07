@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { slugify } from '../../utils/slug';
 import { uploadContentImage } from '../../utils/adminImage';
 import { compressImage } from '../../utils/adminSafety';
+import { AdminImageDrop } from './AdminParts';
 
 // Create a REAL map — appears on /wiki/maps and the Maps editor like built-ins.
 export default function CreateMapForm({ session, onCreate, saving, existingSlugs }) {
@@ -50,10 +51,16 @@ export default function CreateMapForm({ session, onCreate, saving, existingSlugs
         <span>Unlock Requirement</span>
         <input className="admin-text-input" value={unlock} onChange={(e) => setUnlock(e.target.value)} placeholder="e.g. Beat Wave 30 on Hard" />
       </label>
-      <label className="admin-field full admin-upload-button">
-        🖼️ Map Image (optional)
-        <input type="file" accept="image/*" onChange={async (e) => { if (e.target.files?.[0]) setImageFile(await compressImage(e.target.files[0])); }} />
-      </label>
+      <div className="admin-field full">
+        <AdminImageDrop
+          file={imageFile}
+          onChange={setImageFile}
+          onClear={() => setImageFile(null)}
+          label="Map artwork (optional)"
+          buttonLabel="🖼️ Map Image"
+          alt="New map preview"
+        />
+      </div>
       <div className="admin-field full">
         <button type="submit" className="filled" disabled={saving}>🗺️ Create Map</button>
       </div>

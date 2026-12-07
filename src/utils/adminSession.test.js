@@ -5,6 +5,7 @@ import {
   saveAdminSessionToken,
   getAdminSessionToken,
   getAdminRole,
+  saveAdminRole,
   clearAdminCredentials,
   hasAdminAuth,
 } from './adminSession';
@@ -39,13 +40,6 @@ describe('editor credentials', () => {
     expect(getAdminCredentials()).toEqual({ email: 'editor@example.com', passcode: 'new-secret' });
   });
 
-  it('resolves the signed-in role from the checked-in roster', () => {
-    saveAdminCredentials('BananaTempest25@gmail.com', 'secret');
-    expect(getAdminRole()).toBe('admin');
-    clearAdminCredentials();
-    expect(getAdminRole()).toBeNull();
-  });
-
   it('drops the plaintext passcode once a signed session exists', () => {
     saveAdminCredentials('editor@example.com', 'secret');
     saveAdminSessionToken('aaa.bbb.ccc.ddd', Date.now() + 3600_000, 'editor@example.com');
@@ -60,8 +54,18 @@ describe('editor credentials', () => {
     expect(hasAdminAuth()).toBe(false);
   });
 
+  it('stores live roles as display hints only and clears them with the session', () => {
+    saveAdminCredentials('dynamic@example.com', 'secret');
+    expect(getAdminRole()).toBeNull();
+    saveAdminRole('admin');
+    expect(getAdminRole()).toBe('admin');
+    clearAdminCredentials();
+    expect(getAdminRole()).toBeNull();
+  });
+
   it('clearAdminCredentials removes every scoped key', () => {
     saveAdminCredentials('editor@example.com', 'secret');
+    saveAdminRole('editor');
     clearAdminCredentials();
     expect(hasAdminAuth()).toBe(false);
     expect(sessionStorage.length).toBe(0);
